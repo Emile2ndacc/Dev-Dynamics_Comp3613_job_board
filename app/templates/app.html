@@ -2,7 +2,12 @@
 {% block title %}Jobs · HireBoard{% endblock %}
 
 {% block subpage_content %}
-<section class="workspace-dashboard jobs-home" aria-labelledby="jobs-title">
+<section
+  id="jobs-home"
+  class="workspace-dashboard jobs-home"
+  data-eligible="{{ 'true' if user.role == 'graduate' and user.programme == 'DCIT' else 'false' }}"
+  aria-labelledby="jobs-title"
+>
   <header class="workspace-page-header">
     <div>
       <p class="workspace-eyebrow">HireBoard / Opportunities</p>
@@ -21,14 +26,64 @@
     {% for job in jobs %}
     <article class="workspace-job">
       <div class="workspace-job-header">
-        <h3>{{ job.title }}</h3>
+        <h3>{{ job.title|e }}</h3>
         <span class="workspace-apply-mode">
           {{ 'On-platform' if job.apply_mode == 'collect' else 'External link' }}
         </span>
       </div>
-      <p class="workspace-job-company">{{ job.company }}</p>
-      <p class="workspace-job-description">{{ job.description }}</p>
-      <p class="workspace-job-deadline">Apply by {{ job.deadline }}</p>
+      <p class="workspace-job-company">{{ job.company|e }}</p>
+      <p class="workspace-job-deadline">Apply by {{ job.deadline|e }}</p>
+      <details class="workspace-job-details">
+        <summary>View job details</summary>
+        <p class="workspace-job-description">{{ job.description|e }}</p>
+      </details>
+
+      {% if user.role == 'graduate' %}
+        {% if user.programme == 'DCIT' and job.apply_mode == 'collect' %}
+      <details class="workspace-job-apply">
+        <summary>Apply on HireBoard</summary>
+        <form class="workspace-form workspace-job-apply-form" data-listing-id="{{ job.id }}">
+          <label>
+            Cover letter
+            <input
+              name="cover_letter"
+              type="file"
+              accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              required
+            >
+          </label>
+          <label>
+            Resume
+            <input
+              name="resume"
+              type="file"
+              accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              required
+            >
+          </label>
+          <p class="workspace-card-note">PDF, DOC, or DOCX files, up to 10 MB each.</p>
+          <button class="workspace-card-action" type="submit">
+            <span class="workspace-action-label">Submit application</span>
+            <span aria-hidden="true">→</span>
+          </button>
+          <p class="workspace-feedback" role="status" aria-live="polite" hidden></p>
+        </form>
+      </details>
+        {% elif user.programme == 'DCIT' and job.apply_mode == 'external' %}
+      <div
+        class="workspace-job-apply workspace-home-external"
+        data-external-url="{{ (job.external_url or '')|e }}"
+      >
+        <p class="workspace-card-note">
+          External applications are completed on the employer's website and are not submitted to HireBoard.
+        </p>
+      </div>
+        {% else %}
+      <p class="workspace-card-note">
+        Only DCIT programme graduates are currently eligible to apply.
+      </p>
+        {% endif %}
+      {% endif %}
     </article>
     {% endfor %}
   </div>
@@ -36,4 +91,10 @@
   <p class="jobs-empty-state">There are no published jobs with active deadlines right now.</p>
   {% endif %}
 </section>
+{% endblock %}
+
+{% block subpage_scripts %}
+{% if user.role == 'graduate' %}
+<script src="{{ url_for('static', path='js/graduate.js') }}?v=3" defer></script>
+{% endif %}
 {% endblock %}

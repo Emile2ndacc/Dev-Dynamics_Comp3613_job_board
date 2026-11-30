@@ -1,8 +1,11 @@
 (() => {
+  const maxApplicationFileSize = 10 * 1024 * 1024;
+  const acceptedApplicationFile = /\.(pdf|docx?)$/i;
   const workspace = document.querySelector("#graduate-workspace");
-  if (!workspace) return;
+  const jobsHome = document.querySelector("#jobs-home");
+  if (!workspace && !jobsHome) return;
 
-  const isEligible = workspace.dataset.eligible === "true";
+  const isEligible = (workspace || jobsHome).dataset.eligible === "true";
   const jobsFeedback = document.querySelector("#jobs-feedback");
   const jobListings = document.querySelector("#job-listings");
   const refreshJobsButton = document.querySelector("#refresh-jobs");
@@ -31,6 +34,7 @@
   }
 
   function setButtonBusy(button, label, isBusy) {
+    if (!button) return;
     const labelElement = button.querySelector(".workspace-action-label");
     if (!labelElement) return;
     if (!button.dataset.defaultLabel) {
@@ -42,7 +46,10 @@
 
   async function apiRequest(url, method = "GET", body) {
     const headers = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const isFormData = body instanceof FormData;
+    if (body !== undefined && !isFormData) {
+      headers["Content-Type"] = "application/json";
+    }
 
     let response;
     try {
@@ -51,7 +58,12 @@
         cache: "no-store",
         credentials: "same-origin",
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body:
+          body === undefined
+            ? undefined
+            : isFormData
+              ? body
+              : JSON.stringify(body),
       });
     } catch {
       throw new Error("Could not reach the server. Check your connection and try again.");
@@ -117,21 +129,23 @@
     appendText(details, "summary", "", "Apply on HireBoard");
 
     const form = document.createElement("form");
-    form.className = "workspace-form";
+    form.className = "workspace-form workspace-job-apply-form";
     form.dataset.listingId = String(job.id);
     const coverLetterLabel = document.createElement("label");
     coverLetterLabel.append(document.createTextNode("Cover letter"));
-    const coverLetter = document.createElement("textarea");
+    const coverLetter = document.createElement("input");
     coverLetter.name = "cover_letter";
-    coverLetter.rows = 4;
+    coverLetter.type = "file";
+    coverLetter.accept = ".pdf,.doc,.docx";
     coverLetter.required = true;
     coverLetterLabel.append(coverLetter);
 
     const resumeLabel = document.createElement("label");
-    resumeLabel.append(document.createTextNode("Resume text"));
-    const resume = document.createElement("textarea");
-    resume.name = "resume_text";
-    resume.rows = 4;
+    resumeLabel.append(document.createTextNode("Resume"));
+    const resume = document.createElement("input");
+    resume.name = "resume";
+    resume.type = "file";
+    resume.accept = ".pdf,.doc,.docx";
     resume.required = true;
     resumeLabel.append(resume);
 
@@ -154,7 +168,10 @@
     feedback.setAttribute("aria-live", "polite");
     feedback.hidden = true;
 
-    form.append(coverLetterLabel, resumeLabel, submit, feedback);
+    const uploadNote = document.createElement("p");
+    uploadNote.className = "workspace-card-note";
+    uploadNote.textContent = "PDF, DOC, or DOCX files, up to 10 MB each.";
+    form.append(coverLetterLabel, resumeLabel, uploadNote, submit, feedback);
     form.addEventListener("submit", (event) => submitApplication(event, form, feedback));
     details.append(form);
     return details;
@@ -267,6 +284,14 @@
         listing ? listing.title : `Listing #${application.listing_id}`,
       );
       appendText(details, "p", "", `Application #${application.id}`);
+      for (const attachment of application.documents || []) {
+        const link = document.createElement("a");
+        link.className = "workspace-attachment-link";
+        link.href = attachment.url;
+        link.download = "";
+        link.textContent = `Download ${attachment.filename}`;
+        details.append(link);
+      }
       appendText(row, "span", "workspace-status-badge", application.status);
       row.prepend(details);
       myApplications.append(row);
@@ -332,17 +357,32 @@
     if (!form.reportValidity()) return;
 
     clearFeedback(feedback);
+    const formData = new FormData(form);
+    for (const name of ["cover_letter", "resume"]) {
+      const file = formData.get(name);
+      if (!(file instanceof File) || !acceptedApplicationFile.test(file.name)) {
+        showFeedback(
+          feedback,
+          "Choose a PDF, DOC, or DOCX file for both your cover letter and resume.",
+          true,
+        );
+        return;
+      }
+      if (file.size > maxApplicationFileSize) {
+        showFeedback(feedback, "Each application file must be 10 MB or smaller.", true);
+        return;
+      }
+    }
+    formData.set("listing_id", form.dataset.listingId);
     const submitButton = form.querySelector('button[type="submit"]');
     setButtonBusy(submitButton, "Submitting…", true);
-    const formData = new FormData(form);
-    const body = {
-      listing_id: Number(form.dataset.listingId),
-      cover_letter: String(formData.get("cover_letter")).trim(),
-      resume_text: String(formData.get("resume_text")).trim(),
-    };
 
     try {
-      const result = await apiRequest("/api/graduates/applications", "POST", body);
+      const result = await apiRequest(
+        "/api/graduates/applications/upload",
+        "POST",
+        formData,
+      );
       if (!Number.isSafeInteger(result.application_id) || result.status !== "submitted") {
         throw new Error("The server did not confirm the application submission.");
       }
@@ -351,7 +391,7 @@
         feedback,
         `Application #${result.application_id} submitted with status submitted.`,
       );
-      await loadApplications();
+      if (myApplications) await loadApplications();
     } catch (error) {
       showFeedback(
         feedback,
@@ -389,10 +429,33 @@
     }
   }
 
-  refreshJobsButton.addEventListener("click", loadJobs);
-  refreshApplicationsButton.addEventListener("click", loadApplications);
-  if (subscribeButton) subscribeButton.addEventListener("click", subscribe);
+  if (workspace) {
+    refreshJobsButton.addEventListener("click", loadJobs);
+    refreshApplicationsButton.addEventListener("click", loadApplications);
+    if (subscribeButton) subscribeButton.addEventListener("click", subscribe);
 
-  loadJobs();
-  loadApplications();
+    loadJobs();
+    loadApplications();
+  } else {
+    for (const form of jobsHome.querySelectorAll(".workspace-job-apply-form")) {
+      const feedback = form.querySelector(".workspace-feedback");
+      form.addEventListener("submit", (event) =>
+        submitApplication(event, form, feedback),
+      );
+    }
+
+    for (const action of jobsHome.querySelectorAll(".workspace-home-external")) {
+      const safeUrl = getSafeExternalUrl(action.dataset.externalUrl);
+      if (safeUrl) {
+        addActionLink(action, "Apply on external site", safeUrl);
+      } else {
+        appendText(
+          action,
+          "p",
+          "workspace-card-note",
+          "The employer has not provided a valid external application link.",
+        );
+      }
+    }
+  }
 })();

@@ -624,6 +624,22 @@ a {
   resize: vertical;
 }
 
+.workspace-form input[type="file"] {
+  min-height: 2.7rem;
+  padding: 0.4rem;
+}
+
+.workspace-form input[type="file"]::file-selector-button {
+  margin-right: 0.65rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #cbd4dd;
+  border-radius: 0.3rem;
+  background: #f3f6f9;
+  color: var(--brand-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
 .workspace-form input:focus-visible,
 .workspace-form select:focus-visible,
 .workspace-form textarea:focus-visible {
@@ -738,6 +754,15 @@ a {
   white-space: pre-wrap;
   font-size: 0.84rem;
   line-height: 1.5;
+}
+
+.workspace-attachment-link {
+  display: inline-block;
+  margin: 0.35rem 0.75rem 0 0;
+  color: #284f72;
+  font-size: 0.84rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .workspace-transition-actions {
@@ -866,6 +891,19 @@ a {
 }
 
 .workspace-job-apply summary {
+  color: #284f72;
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.workspace-job-details {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #e8edf2;
+}
+
+.workspace-job-details summary {
   color: #284f72;
   cursor: pointer;
   font-size: 0.88rem;

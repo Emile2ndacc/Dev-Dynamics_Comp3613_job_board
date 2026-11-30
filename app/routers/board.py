@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
+from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from app.dependencies.auth import AuthDep
 from app.models.user import User
 from app.services import applications, listings
 from app.services import board_auth as auth
+from app.services.application_documents import read_application_document
 
 router = APIRouter(tags=["job-board"])
 
@@ -177,6 +179,42 @@ def apply(body: ApplyBody, actor: AuthDep) -> dict[str, Any]:
     return result
 
 
+@router.post("/graduates/applications/upload")
+async def apply_with_uploads(
+    actor: AuthDep,
+    listing_id: Annotated[int, Form()],
+    cover_letter: Annotated[UploadFile, File()],
+    resume: Annotated[UploadFile, File()],
+) -> dict[str, Any]:
+    if actor.id is None:
+        raise HTTPException(status_code=401, detail="Could not validate credentials")
+    if actor.role != "graduate":
+        raise HTTPException(status_code=403, detail="graduates only")
+    if actor.programme != "DCIT":
+        raise HTTPException(status_code=400, detail="DCIT graduates only")
+
+    try:
+        cover_letter_document = await read_application_document(
+            cover_letter,
+            "cover_letter",
+        )
+        resume_document = await read_application_document(resume, "resume")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        await cover_letter.close()
+        await resume.close()
+
+    result = applications.apply_with_documents(
+        actor.id,
+        listing_id,
+        (cover_letter_document, resume_document),
+    )
+    if not result.get("ok"):
+        raise HTTPException(status_code=400, detail=result.get("error"))
+    return result
+
+
 @router.get("/graduates/applications")
 def my_apps(actor: AuthDep) -> dict[str, Any]:
     if actor.id is None:
@@ -186,6 +224,40 @@ def my_apps(actor: AuthDep) -> dict[str, Any]:
     if not result.get("ok"):
         raise HTTPException(status_code=403, detail=result.get("error"))
     return {"applications": result["applications"]}
+
+
+@router.get("/applications/{application_id}/documents/{document_type}")
+def application_document(
+    application_id: int,
+    document_type: str,
+    actor: AuthDep,
+) -> Response:
+    if actor.id is None:
+        raise HTTPException(status_code=401, detail="Could not validate credentials")
+
+    result = applications.get_application_document(
+        actor.id,
+        application_id,
+        document_type,
+    )
+    if not result.get("ok"):
+        error = result.get("error")
+        if error == "forbidden":
+            raise HTTPException(status_code=403, detail=error)
+        raise HTTPException(status_code=404, detail=error)
+
+    document = result["document"]
+    return Response(
+        content=document.contents,
+        media_type=document.media_type,
+        headers={
+            "Content-Disposition": (
+                f"attachment; filename*=UTF-8''{quote(document.filename, safe='')}"
+            ),
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/listings/{listing_id}/applicants")

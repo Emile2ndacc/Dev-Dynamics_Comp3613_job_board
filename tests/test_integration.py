@@ -1,3 +1,6 @@
+import io
+import zipfile
+
 import jwt
 import pytest
 from fastapi.testclient import TestClient
@@ -8,12 +11,14 @@ from app import database
 from app.config import get_settings
 from app.main import app
 from app.models.application import Application
+from app.models.application_document import ApplicationDocument
 from app.models.listing import Listing
 from app.models.notification import Notification
 from app.models.subscription import Subscription
 from app.models.user import User
 from app.repositories.user import UserRepository
 from app.services import application_service, applications, board_auth, listings
+from app.services.application_documents import MAX_APPLICATION_FILE_BYTES
 from app.services.auth_service import AuthService
 from app.services.user_service import UserService
 from app.utilities.security import (
@@ -390,6 +395,131 @@ def test_eligible_graduate_can_subscribe_and_apply(transition_api):
         assert application.resume_text == "Graduate resume."
 
 
+def test_eligible_graduate_can_upload_and_download_application_documents(transition_api):
+    client, data = transition_api
+    graduate_id = data["users"]["graduate"]
+    _authenticate_as(client, graduate_id)
+
+    resume_archive = io.BytesIO()
+    with zipfile.ZipFile(resume_archive, "w") as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr("word/document.xml", "<document/>")
+    cover_letter_contents = b"%PDF-1.7\ncover letter"
+    resume_contents = resume_archive.getvalue()
+    response = client.post(
+        "/api/graduates/applications/upload",
+        data={"listing_id": str(data["listing_id"])},
+        files={
+            "cover_letter": (
+                "cover-letter.pdf",
+                cover_letter_contents,
+                "application/pdf",
+            ),
+            "resume": (
+                "resume.docx",
+                resume_contents,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ),
+        },
+    )
+
+    assert response.status_code == 200
+    application_id = response.json()["application_id"]
+    with Session(data["engine"]) as session:
+        application = session.get(Application, application_id)
+        cover_letter = session.get(
+            ApplicationDocument,
+            (application_id, "cover_letter"),
+        )
+        resume = session.get(ApplicationDocument, (application_id, "resume"))
+        assert application is not None
+        assert cover_letter is not None
+        assert resume is not None
+        assert application.status == "submitted"
+        assert application.cover_letter == "Attached file: cover-letter.pdf"
+        assert cover_letter.contents == cover_letter_contents
+        assert resume.contents == resume_contents
+
+    _authenticate_as(client, data["users"]["owner"])
+    applicants_response = client.get(
+        f"/api/listings/{data['listing_id']}/applicants"
+    )
+    assert applicants_response.status_code == 200
+    applicant = next(
+        item
+        for item in applicants_response.json()["applicants"]
+        if item["id"] == application_id
+    )
+    assert {item["document_type"] for item in applicant["documents"]} == {
+        "cover_letter",
+        "resume",
+    }
+
+    download_response = client.get(
+        f"/api/applications/{application_id}/documents/cover_letter"
+    )
+    assert download_response.status_code == 200
+    assert download_response.content == cover_letter_contents
+    assert download_response.headers["content-disposition"].endswith(
+        "cover-letter.pdf"
+    )
+
+    _authenticate_as(client, data["users"]["other_employer"])
+    forbidden_response = client.get(
+        f"/api/applications/{application_id}/documents/resume"
+    )
+    assert forbidden_response.status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("filename", "contents"),
+    [
+        ("cover-letter.txt", b"not a supported document"),
+        ("cover-letter.pdf", b"not a PDF"),
+    ],
+)
+def test_application_upload_rejects_unsupported_or_mislabeled_files(
+    transition_api,
+    filename,
+    contents,
+):
+    client, data = transition_api
+    _authenticate_as(client, data["users"]["graduate"])
+
+    response = client.post(
+        "/api/graduates/applications/upload",
+        data={"listing_id": str(data["listing_id"])},
+        files={
+            "cover_letter": (filename, contents, "application/pdf"),
+            "resume": ("resume.pdf", b"%PDF-1.7\nresume", "application/pdf"),
+        },
+    )
+
+    assert response.status_code == 400
+    assert "file" in response.json()["detail"].lower()
+
+
+def test_application_upload_rejects_files_over_size_limit(transition_api):
+    client, data = transition_api
+    _authenticate_as(client, data["users"]["graduate"])
+
+    response = client.post(
+        "/api/graduates/applications/upload",
+        data={"listing_id": str(data["listing_id"])},
+        files={
+            "cover_letter": (
+                "cover-letter.pdf",
+                b"%PDF-" + b"x" * MAX_APPLICATION_FILE_BYTES,
+                "application/pdf",
+            ),
+            "resume": ("resume.pdf", b"%PDF-1.7\nresume", "application/pdf"),
+        },
+    )
+
+    assert response.status_code == 400
+    assert "10 MB" in response.json()["detail"]
+
+
 def test_non_dcit_graduate_cannot_subscribe_or_apply(transition_api):
     client, data = transition_api
     _authenticate_as(client, data["users"]["other_graduate"])
@@ -635,7 +765,7 @@ def test_admin_dashboard_shows_acceptance_capabilities(transition_api):
     assert "Subscribers are notified automatically" in response.text
     assert "Export packages" in response.text
     assert "/admin/listings/pending" in response.text
-    assert "View pending listings" in response.text
+    assert "View all pending listings" in response.text
     assert 'id="pending-listings"' in response.text
     assert 'data-pending-limit="3"' in response.text
     assert 'href="/docs#/job-board/publish_api_admin_listings__listing_id__publish_post"' in response.text
@@ -701,8 +831,33 @@ def test_graduate_home_shows_eligible_job_and_application_workflows(transition_a
     client, data = transition_api
     _authenticate_as(client, data["users"]["graduate"])
 
+    with Session(data["engine"]) as session:
+        session.add(
+            Listing(
+                employer_id=data["users"]["owner"],
+                title="External Engineer",
+                company="Outside Co",
+                description="Apply on the employer website.",
+                apply_mode="external",
+                external_url="https://jobs.example.test/42",
+                deadline="2099-12-31",
+                status="published",
+            )
+        )
+        session.commit()
+
     shared_home = client.get("/app")
+    assert shared_home.status_code == 200
+    assert 'id="jobs-home"' in shared_home.text
     assert "Quality Engineer" in shared_home.text
+    assert "View job details" in shared_home.text
+    assert 'data-listing-id="1"' in shared_home.text
+    assert 'name="cover_letter"' in shared_home.text
+    assert 'name="resume"' in shared_home.text
+    assert 'type="file"' in shared_home.text
+    assert 'data-external-url="https://jobs.example.test/42"' in shared_home.text
+    assert 'href="https://jobs.example.test/42"' not in shared_home.text
+    assert "graduate.js?v=3" in shared_home.text
 
     eligible_response = client.get("/workspace")
 
@@ -713,9 +868,14 @@ def test_graduate_home_shows_eligible_job_and_application_workflows(transition_a
     assert 'id="subscribe-button"' in eligible_response.text
     assert 'id="refresh-applications"' in eligible_response.text
     assert 'data-eligible="true"' in eligible_response.text
-    assert "graduate.js?v=1" in eligible_response.text
+    assert "graduate.js?v=3" in eligible_response.text
 
     _authenticate_as(client, data["users"]["other_graduate"])
+    ineligible_home = client.get("/app")
+    assert ineligible_home.status_code == 200
+    assert 'class="workspace-job-apply-form"' not in ineligible_home.text
+    assert "Only DCIT programme graduates are currently eligible to apply." in ineligible_home.text
+
     ineligible_response = client.get("/workspace")
 
     assert ineligible_response.status_code == 200

@@ -119,14 +119,24 @@
     return element;
   }
 
-  function appendApplicationDetails(parent, title, value) {
+  function appendApplicationDetails(parent, title, value, attachment) {
     const details = document.createElement("details");
     const summary = document.createElement("summary");
     const text = document.createElement("p");
     summary.textContent = title;
     text.className = "workspace-applicant-text";
-    text.textContent = value || "No information provided.";
+    text.textContent = attachment
+      ? `Uploaded file: ${attachment.filename}`
+      : value || "No information provided.";
     details.append(summary, text);
+    if (attachment && typeof attachment.url === "string") {
+      const link = document.createElement("a");
+      link.className = "workspace-attachment-link";
+      link.href = attachment.url;
+      link.download = "";
+      link.textContent = `Download ${title.toLowerCase()}`;
+      details.append(link);
+    }
     parent.append(details);
   }
 
@@ -146,8 +156,21 @@
       "workspace-applicant-meta",
       `Graduate ID #${application.graduate_id}`,
     );
-    appendApplicationDetails(article, "Cover letter", application.cover_letter);
-    appendApplicationDetails(article, "Resume", application.resume_text);
+    const documents = Array.isArray(application.documents)
+      ? application.documents
+      : [];
+    appendApplicationDetails(
+      article,
+      "Cover letter",
+      application.cover_letter,
+      documents.find((item) => item.document_type === "cover_letter"),
+    );
+    appendApplicationDetails(
+      article,
+      "Resume",
+      application.resume_text,
+      documents.find((item) => item.document_type === "resume"),
+    );
 
     const actions = document.createElement("div");
     actions.className = "workspace-transition-actions";
