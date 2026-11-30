@@ -361,3 +361,204 @@ a {
   color: var(--brand-ink);
   border: 1px solid color-mix(in srgb, var(--brand-ink) 25%, transparent);
 }
+
+.admin-page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.admin-eyebrow,
+.admin-card-label {
+  color: var(--brand-accent-2);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.app-main .admin-eyebrow {
+  margin-bottom: 0.55rem;
+}
+
+.admin-page-header h1 {
+  margin-bottom: 0.55rem;
+  font-size: clamp(2rem, 4vw, 2.7rem);
+}
+
+.app-main .admin-page-description {
+  max-width: 42rem;
+  margin-bottom: 0;
+  line-height: 1.6;
+}
+
+.admin-docs-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex: 0 0 auto;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--brand-ink) 16%, transparent);
+  border-radius: 0.45rem;
+  background: #fff;
+  color: var(--brand-ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.admin-docs-link:hover {
+  border-color: var(--brand-accent-2);
+  background: #f7f9fb;
+}
+
+.admin-capabilities {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 1rem;
+}
+
+.admin-capability {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 1.35rem;
+  border: 1px solid #dfe5ec;
+  border-radius: 0.65rem;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(18, 24, 32, 0.035);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.admin-capability:hover {
+  transform: translateY(-2px);
+  border-color: #c9d4df;
+  box-shadow: 0 8px 22px rgba(18, 24, 32, 0.075);
+}
+
+.admin-capability-icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  margin-bottom: 1.35rem;
+  border-radius: 0.55rem;
+  background: color-mix(in srgb, var(--brand-accent) 24%, #fff);
+  color: var(--brand-ink);
+}
+
+.admin-capability-icon svg {
+  width: 1.45rem;
+  height: 1.45rem;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.app-main .admin-card-label {
+  margin-bottom: 0.45rem;
+  font-size: 0.68rem;
+}
+
+.admin-capability h2 {
+  margin: 0 0 0.55rem;
+  font-family: var(--brand-font-display);
+  font-size: 1.18rem;
+  letter-spacing: -0.025em;
+}
+
+.app-main .admin-card-description {
+  margin-bottom: 0.75rem;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.app-main .admin-card-note {
+  width: 100%;
+  margin: 0 0 0.5rem;
+  padding: 0.7rem 0.75rem;
+  border-left: 2px solid var(--brand-accent-2);
+  background: #f3f6f9;
+  color: var(--brand-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.admin-card-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: 0.5rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--brand-ink);
+  border-radius: 0.45rem;
+  background: var(--brand-ink);
+  color: var(--brand-surface);
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.admin-card-action span,
+.admin-docs-link span {
+  transition: transform 0.15s ease;
+}
+
+.admin-card-action:hover {
+  border-color: #263543;
+  background: #263543;
+  color: #fff;
+  text-decoration: none;
+}
+
+.admin-card-action:hover span,
+.admin-docs-link:hover span {
+  transform: translate(2px, -1px);
+}
+
+.admin-card-action:focus-visible,
+.admin-docs-link:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--brand-accent-2) 55%, #fff);
+  outline-offset: 3px;
+}
+
+@media (max-width: 850px) {
+  .admin-capabilities {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-capabilities {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-capability,
+  .admin-docs-link,
+  .admin-card-action span,
+  .admin-card-action,
+  .admin-docs-link span {
+    transition: none;
+  }
+
+  .admin-capability:hover {
+    transform: none;
+  }
+}

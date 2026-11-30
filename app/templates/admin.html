@@ -2,12 +2,74 @@
 {% block title %}Admin · HireBoard{% endblock %}
 
 {% block subpage_content %}
-<h1>Admin</h1>
-<p>
-  Review pending listings, publish, and export applicant packages through the API.
-</p>
-<div class="app-actions">
-  <a href="/docs">Open API docs</a>
-  <a class="secondary" href="/api/admin/listings/pending?actor_id={{ user.id }}">Pending listings</a>
-</div>
+<section class="admin-dashboard" aria-labelledby="admin-title">
+  <header class="admin-page-header">
+    <div>
+      <p class="admin-eyebrow">HireBoard / Administration</p>
+      <h1 id="admin-title">Admin workspace</h1>
+      <p class="admin-page-description">
+        Review job submissions, publish opportunities, and prepare applicant packages.
+      </p>
+    </div>
+    <a class="admin-docs-link" href="/docs">API documentation <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <div class="admin-capabilities">
+    <article class="admin-capability">
+      <div class="admin-capability-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M7 3.75h7l4 4v12.5H7z" />
+          <path d="M14 3.75v4h4M10 12h5M10 15.5h5" />
+        </svg>
+      </div>
+      <p class="admin-card-label">Listings</p>
+      <h2>Review submissions</h2>
+      <p class="admin-card-description">
+        Check employer-submitted listings before they become visible to graduates.
+      </p>
+      <a class="admin-card-action" href="/api/admin/listings/pending?actor_id={{ user.id }}">
+        View pending listings <span aria-hidden="true">→</span>
+      </a>
+    </article>
+
+    <article class="admin-capability">
+      <div class="admin-capability-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M5 18.5h14M7.5 15.5V8a4.5 4.5 0 0 1 9 0v7.5l2 3H5.5z" />
+          <path d="m10 11.5 1.5 1.5 3-3" />
+        </svg>
+      </div>
+      <p class="admin-card-label">Publishing</p>
+      <h2>Publish &amp; notify</h2>
+      <p class="admin-card-description">
+        Approve a pending listing to share it with graduates.
+      </p>
+      <p class="admin-card-note">
+        Subscribers are notified automatically when a listing is published.
+      </p>
+      <a class="admin-card-action" href="/docs">
+        Open publishing API <span aria-hidden="true">→</span>
+      </a>
+    </article>
+
+    <article class="admin-capability">
+      <div class="admin-capability-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M12 14V3.75M8.25 7.5 12 3.75l3.75 3.75M5 13.5v5.75h14V13.5" />
+        </svg>
+      </div>
+      <p class="admin-card-label">Applicants</p>
+      <h2>Export packages</h2>
+      <p class="admin-card-description">
+        Retrieve the applicant package for a listing using its listing ID.
+      </p>
+      <p class="admin-card-note">
+        Handle applicant information carefully and export only when needed.
+      </p>
+      <a class="admin-card-action" href="/docs">
+        Open export API <span aria-hidden="true">→</span>
+      </a>
+    </article>
+  </div>
+</section>
 {% endblock %}

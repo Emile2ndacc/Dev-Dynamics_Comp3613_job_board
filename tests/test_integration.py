@@ -264,6 +264,22 @@ def test_unauthenticated_user_cannot_access_graduate_applications(transition_api
     assert "Test resume" not in response.text
 
 
+def test_admin_dashboard_shows_acceptance_capabilities(transition_api):
+    client, data = transition_api
+    _authenticate_as(client, data["users"]["admin"])
+
+    response = client.get("/admin")
+
+    assert response.status_code == 200
+    assert "Review submissions" in response.text
+    assert "Subscribers are notified automatically" in response.text
+    assert "Export packages" in response.text
+    assert (
+        f"/api/admin/listings/pending?actor_id={data['users']['admin']}"
+        in response.text
+    )
+
+
 def test_admin_can_export_applicants(transition_api):
     client, data = transition_api
     _authenticate_as(client, data["users"]["admin"])
