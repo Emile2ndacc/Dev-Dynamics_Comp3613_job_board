@@ -1,0 +1,109 @@
+{% extends "authenticated-base.html" %}
+{% block title %}Employer workspace · HireBoard{% endblock %}
+
+{% block subpage_content %}
+<section class="workspace-dashboard" aria-labelledby="employer-title">
+  <header class="workspace-page-header">
+    <div>
+      <p class="workspace-eyebrow">HireBoard / Employer</p>
+      <h1 id="employer-title">Employer workspace</h1>
+      <p class="workspace-page-description">
+        Submit opportunities and manage applicants for your listings.
+      </p>
+    </div>
+    <a class="workspace-docs-link" href="/docs">API documentation <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <div class="workspace-capabilities employer-capabilities">
+    <article class="workspace-card">
+      <div class="workspace-card-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </div>
+      <p class="workspace-card-label">Listings</p>
+      <h2>Submit a job</h2>
+      <p class="workspace-card-description">
+        Add the listing details, application method, and deadline.
+      </p>
+      <p class="workspace-card-note">
+        New listings stay pending until an administrator publishes them.
+      </p>
+      <form id="listing-form" class="workspace-form">
+        <label>
+          Job title
+          <input name="title" type="text" required autocomplete="organization-title">
+        </label>
+        <label>
+          Company
+          <input name="company" type="text" required autocomplete="organization">
+        </label>
+        <label>
+          Description
+          <textarea name="description" rows="3" required></textarea>
+        </label>
+        <label>
+          Application method
+          <select id="apply-mode" name="apply_mode" required>
+            <option value="collect">Apply on HireBoard</option>
+            <option value="external">Apply on another site</option>
+          </select>
+        </label>
+        <div id="external-url-field" hidden>
+          <label>
+            Application URL
+            <input id="external-url" name="external_url" type="url" placeholder="https://">
+          </label>
+        </div>
+        <label>
+          Application deadline
+          <input name="deadline" type="date" required>
+        </label>
+        <button class="workspace-card-action" type="submit">
+          <span class="workspace-action-label">Submit listing</span>
+          <span aria-hidden="true">→</span>
+        </button>
+        <p id="listing-feedback" class="workspace-feedback" role="status" aria-live="polite" hidden></p>
+      </form>
+    </article>
+
+    <article class="workspace-card">
+      <div class="workspace-card-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20" />
+          <circle cx="10" cy="7.5" r="3.5" />
+          <path d="M16 4.5a3.5 3.5 0 0 1 0 6.8M17 15h1.5a3.5 3.5 0 0 1 3.5 3.5V20" />
+        </svg>
+      </div>
+      <p class="workspace-card-label">Applicants</p>
+      <h2>Review and advance</h2>
+      <p class="workspace-card-description">
+        Enter a listing ID to view its applicants and update their status.
+      </p>
+      <p class="workspace-card-description">
+        Statuses follow submitted → reviewed → shortlisted → rejected or hired.
+      </p>
+      <p class="workspace-card-note">
+        You can only access applications for listings you own. External-link applications
+        are handled off-platform and are not collected here.
+      </p>
+      <form id="applicant-search-form" class="workspace-form">
+        <label>
+          Listing ID
+          <input name="listing_id" type="number" min="1" step="1" required>
+        </label>
+        <button class="workspace-card-action" type="submit">
+          <span class="workspace-action-label">Load applicants</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </form>
+      <p id="applicant-feedback" class="workspace-feedback" role="status" aria-live="polite" hidden></p>
+      <div id="applicant-results" class="workspace-applicant-results"></div>
+    </article>
+  </div>
+</section>
+{% endblock %}
+
+{% block subpage_scripts %}
+<script src="{{ url_for('static', path='js/employer.js') }}?v=1" defer></script>
+{% endblock %}

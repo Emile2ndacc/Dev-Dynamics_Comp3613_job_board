@@ -26,7 +26,10 @@ class ListingBody(BaseModel):
     apply_mode: str = Field(description="collect | external")
     deadline: str = Field(description="ISO date YYYY-MM-DD")
     external_url: str | None = None
-    actor_id: int = Field(description="Acting user id (demo auth)")
+    actor_id: int | None = Field(
+        default=None,
+        description="Legacy compatibility; the authenticated employer is used.",
+    )
 
 
 class ActorBody(BaseModel):
@@ -76,9 +79,16 @@ def pending(actor_id: int) -> dict[str, Any]:
 
 
 @router.post("/employer/listings")
-def submit_listing(body: ListingBody) -> dict[str, Any]:
+def submit_listing(body: ListingBody, actor: AuthDep) -> dict[str, Any]:
+    if actor.id is None:
+        raise HTTPException(status_code=401, detail="Could not validate credentials")
+    if actor.role != "employer":
+        raise HTTPException(status_code=403, detail="employers only")
+    if body.actor_id is not None and body.actor_id != actor.id:
+        raise HTTPException(status_code=403, detail="forbidden")
+
     result = listings.submit_listing(
-        body.actor_id,
+        actor.id,
         body.title,
         body.company,
         body.description,

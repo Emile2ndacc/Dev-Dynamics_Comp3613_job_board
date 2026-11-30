@@ -362,7 +362,7 @@ a {
   border: 1px solid color-mix(in srgb, var(--brand-ink) 25%, transparent);
 }
 
-.admin-page-header {
+.workspace-page-header {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -370,8 +370,8 @@ a {
   margin-bottom: 2rem;
 }
 
-.admin-eyebrow,
-.admin-card-label {
+.workspace-eyebrow,
+.workspace-card-label {
   color: var(--brand-accent-2);
   font-size: 0.72rem;
   font-weight: 700;
@@ -379,22 +379,22 @@ a {
   text-transform: uppercase;
 }
 
-.app-main .admin-eyebrow {
+.app-main .workspace-eyebrow {
   margin-bottom: 0.55rem;
 }
 
-.admin-page-header h1 {
+.workspace-page-header h1 {
   margin-bottom: 0.55rem;
   font-size: clamp(2rem, 4vw, 2.7rem);
 }
 
-.app-main .admin-page-description {
+.app-main .workspace-page-description {
   max-width: 42rem;
   margin-bottom: 0;
   line-height: 1.6;
 }
 
-.admin-docs-link {
+.workspace-docs-link {
   display: inline-flex;
   align-items: center;
   gap: 0.65rem;
@@ -410,19 +410,24 @@ a {
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.admin-docs-link:hover {
+.workspace-docs-link:hover {
   border-color: var(--brand-accent-2);
   background: #f7f9fb;
 }
 
-.admin-capabilities {
+.workspace-capabilities {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: stretch;
   gap: 1rem;
 }
 
-.admin-capability {
+.employer-capabilities {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.workspace-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -435,13 +440,13 @@ a {
   transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
-.admin-capability:hover {
+.workspace-card:hover {
   transform: translateY(-2px);
   border-color: #c9d4df;
   box-shadow: 0 8px 22px rgba(18, 24, 32, 0.075);
 }
 
-.admin-capability-icon {
+.workspace-card-icon {
   display: grid;
   width: 2.75rem;
   height: 2.75rem;
@@ -452,7 +457,7 @@ a {
   color: var(--brand-ink);
 }
 
-.admin-capability-icon svg {
+.workspace-card-icon svg {
   width: 1.45rem;
   height: 1.45rem;
   stroke: currentColor;
@@ -461,25 +466,25 @@ a {
   stroke-width: 1.6;
 }
 
-.app-main .admin-card-label {
+.app-main .workspace-card-label {
   margin-bottom: 0.45rem;
   font-size: 0.68rem;
 }
 
-.admin-capability h2 {
+.workspace-card h2 {
   margin: 0 0 0.55rem;
   font-family: var(--brand-font-display);
   font-size: 1.18rem;
   letter-spacing: -0.025em;
 }
 
-.app-main .admin-card-description {
+.app-main .workspace-card-description {
   margin-bottom: 0.75rem;
   font-size: 0.92rem;
   line-height: 1.55;
 }
 
-.app-main .admin-card-note {
+.app-main .workspace-card-note {
   width: 100%;
   margin: 0 0 0.5rem;
   padding: 0.7rem 0.75rem;
@@ -490,7 +495,7 @@ a {
   line-height: 1.45;
 }
 
-.admin-card-action {
+.workspace-card-action {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -504,61 +509,242 @@ a {
   background: var(--brand-ink);
   color: var(--brand-surface);
   font-size: 0.88rem;
+  font-family: inherit;
   font-weight: 700;
   text-decoration: none;
+  text-align: left;
+  cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.admin-card-action span,
-.admin-docs-link span {
+.workspace-card-action > span[aria-hidden="true"],
+.workspace-docs-link span {
   transition: transform 0.15s ease;
 }
 
-.admin-card-action:hover {
+.workspace-action-label {
+  flex: 1;
+}
+
+.workspace-card-action:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.workspace-card-action:hover {
   border-color: #263543;
   background: #263543;
   color: #fff;
   text-decoration: none;
 }
 
-.admin-card-action:hover span,
-.admin-docs-link:hover span {
+.workspace-card-action:hover > span[aria-hidden="true"],
+.workspace-docs-link:hover span {
   transform: translate(2px, -1px);
 }
 
-.admin-card-action:focus-visible,
-.admin-docs-link:focus-visible {
+.workspace-card-action:focus-visible,
+.workspace-docs-link:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--brand-accent-2) 55%, #fff);
   outline-offset: 3px;
 }
 
+.workspace-form {
+  display: grid;
+  width: 100%;
+  gap: 0.8rem;
+  margin-top: 0.75rem;
+}
+
+.workspace-form label {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--brand-ink);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.workspace-form input,
+.workspace-form select,
+.workspace-form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid #cbd4dd;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: var(--brand-ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.workspace-form input,
+.workspace-form select {
+  min-height: 2.7rem;
+}
+
+.workspace-form textarea {
+  min-height: 6rem;
+  resize: vertical;
+}
+
+.workspace-form input:focus-visible,
+.workspace-form select:focus-visible,
+.workspace-form textarea:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--brand-accent-2) 45%, #fff);
+  outline-offset: 1px;
+  border-color: var(--brand-accent-2);
+}
+
+.app-main .workspace-feedback {
+  margin: 0.2rem 0 0;
+  padding: 0.7rem 0.75rem;
+  border-left: 2px solid var(--brand-accent-2);
+  background: #f3f6f9;
+  color: var(--brand-ink);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.app-main .workspace-feedback.is-error {
+  border-left-color: #b42318;
+  background: #fff4f2;
+  color: #8e1e16;
+}
+
+.workspace-applicant-results {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+  margin-top: 1rem;
+}
+
+.workspace-results-title {
+  margin: 0;
+  font-family: var(--brand-font-display);
+  font-size: 1rem;
+}
+
+.workspace-applicant {
+  min-width: 0;
+  padding: 0.9rem;
+  border: 1px solid #dfe5ec;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.workspace-applicant-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.workspace-applicant-heading h4 {
+  margin: 0;
+  font-family: var(--brand-font-display);
+  font-size: 0.98rem;
+}
+
+.workspace-status-badge {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand-accent) 32%, #fff);
+  color: var(--brand-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.app-main .workspace-applicant-meta {
+  margin: 0 0 0.65rem;
+  font-size: 0.8rem;
+}
+
+.workspace-applicant details {
+  padding: 0.55rem 0;
+  border-top: 1px solid #e8edf2;
+}
+
+.workspace-applicant summary {
+  color: #284f72;
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.app-main .workspace-applicant-text {
+  margin: 0.45rem 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.workspace-transition-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+
+.workspace-transition-action {
+  min-height: 2.5rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid #cbd4dd;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.workspace-transition-action:hover {
+  border-color: var(--brand-accent-2);
+  background: #f3f6f9;
+}
+
+.workspace-transition-action:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--brand-accent-2) 45%, #fff);
+  outline-offset: 2px;
+}
+
+.workspace-transition-action:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 @media (max-width: 850px) {
-  .admin-capabilities {
+  .workspace-capabilities {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 600px) {
-  .admin-page-header {
+  .workspace-page-header {
     align-items: flex-start;
     flex-direction: column;
   }
 
-  .admin-capabilities {
+  .workspace-capabilities {
     grid-template-columns: 1fr;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .admin-capability,
-  .admin-docs-link,
-  .admin-card-action span,
-  .admin-card-action,
-  .admin-docs-link span {
+  .workspace-card,
+  .workspace-docs-link,
+  .workspace-card-action > span[aria-hidden="true"],
+  .workspace-card-action,
+  .workspace-docs-link span {
     transition: none;
   }
 
-  .admin-capability:hover {
+  .workspace-card:hover {
     transform: none;
   }
 }

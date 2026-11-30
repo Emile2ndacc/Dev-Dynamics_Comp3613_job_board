@@ -12,9 +12,10 @@ async def user_home_view(
     user: AuthDep,
     db:SessionDep
 ):
+    template_name = "employer.html" if user.role == "employer" else "app.html"
     return templates.TemplateResponse(
         request=request, 
-        name="app.html",
+        name=template_name,
         context={
             "user": user
         }

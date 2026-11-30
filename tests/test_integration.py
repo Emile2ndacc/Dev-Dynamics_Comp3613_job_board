@@ -11,7 +11,7 @@ from app.models.application import Application
 from app.models.listing import Listing
 from app.models.user import User
 from app.repositories.user import UserRepository
-from app.services import application_service, applications, board_auth
+from app.services import application_service, applications, board_auth, listings
 from app.services.auth_service import AuthService
 from app.services.user_service import UserService
 from app.utilities.security import create_access_token, verify_password
@@ -29,6 +29,7 @@ def transition_api(monkeypatch):
     monkeypatch.setattr(application_service, "engine", test_engine)
     monkeypatch.setattr(applications, "engine", test_engine)
     monkeypatch.setattr(board_auth, "engine", test_engine)
+    monkeypatch.setattr(listings, "engine", test_engine)
 
     def get_test_session():
         with Session(test_engine) as session:
@@ -154,6 +155,43 @@ def test_non_owner_or_non_employer_cannot_transition(transition_api, role):
 
     assert response.status_code == 403
     assert response.json()["detail"] == "forbidden"
+
+
+def test_unauthenticated_user_cannot_submit_listing(transition_api):
+    client, data = transition_api
+
+    response = client.post(
+        "/api/employer/listings",
+        json={
+            "title": "Product Designer",
+            "company": "Example Co",
+            "description": "Design job-board experiences.",
+            "apply_mode": "collect",
+            "deadline": "2099-12-31",
+            "actor_id": data["users"]["owner"],
+        },
+    )
+
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize("role", ["graduate", "admin"])
+def test_non_employer_cannot_submit_listing(transition_api, role):
+    client, data = transition_api
+    _authenticate_as(client, data["users"][role])
+
+    response = client.post(
+        "/api/employer/listings",
+        json={
+            "title": "Product Designer",
+            "company": "Example Co",
+            "description": "Design job-board experiences.",
+            "apply_mode": "collect",
+            "deadline": "2099-12-31",
+        },
+    )
+
+    assert response.status_code == 403
     assert _application_status(data["engine"], data["application_id"]) == "submitted"
 
 
@@ -185,6 +223,51 @@ def test_listing_owner_can_access_applicants(transition_api):
     assert len(applicants) == 1
     assert applicants[0]["cover_letter"] == "Test application"
     assert applicants[0]["resume_text"] == "Test resume"
+
+
+def test_authenticated_employer_can_submit_listing(transition_api):
+    client, data = transition_api
+    employer_id = data["users"]["owner"]
+    _authenticate_as(client, employer_id)
+
+    response = client.post(
+        "/api/employer/listings",
+        json={
+            "title": "Product Designer",
+            "company": "Example Co",
+            "description": "Design job-board experiences.",
+            "apply_mode": "collect",
+            "deadline": "2099-12-31",
+        },
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == "pending"
+    with Session(data["engine"]) as session:
+        listing = session.get(Listing, result["listing_id"])
+        assert listing is not None
+        assert listing.employer_id == employer_id
+
+
+def test_employer_cannot_submit_listing_for_another_user(transition_api):
+    client, data = transition_api
+    _authenticate_as(client, data["users"]["owner"])
+
+    response = client.post(
+        "/api/employer/listings",
+        json={
+            "title": "Product Designer",
+            "company": "Example Co",
+            "description": "Design job-board experiences.",
+            "apply_mode": "collect",
+            "deadline": "2099-12-31",
+            "actor_id": data["users"]["other_employer"],
+        },
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "forbidden"
 
 
 @pytest.mark.parametrize("role", ["other_employer", "graduate", "admin"])
@@ -278,6 +361,34 @@ def test_admin_dashboard_shows_acceptance_capabilities(transition_api):
         f"/api/admin/listings/pending?actor_id={data['users']['admin']}"
         in response.text
     )
+
+
+def test_employer_home_shows_owned_listing_workflows(transition_api):
+    client, data = transition_api
+    _authenticate_as(client, data["users"]["owner"])
+
+    employer_response = client.get("/app")
+
+    assert employer_response.status_code == 200
+    assert "Employer workspace" in employer_response.text
+    assert "Submit a job" in employer_response.text
+    assert "New listings stay pending until an administrator publishes them." in employer_response.text
+    assert "Review and advance" in employer_response.text
+    assert 'id="listing-form"' in employer_response.text
+    assert 'id="applicant-search-form"' in employer_response.text
+    assert "listings you own" in employer_response.text
+    assert "not collected here" in employer_response.text
+    assert "submitted" in employer_response.text
+    assert "shortlisted" in employer_response.text
+    assert "rejected or hired" in employer_response.text
+    assert "You can only access applications for listings you own." in employer_response.text
+
+    _authenticate_as(client, data["users"]["graduate"])
+    graduate_response = client.get("/app")
+
+    assert graduate_response.status_code == 200
+    assert "Board home" in graduate_response.text
+    assert "Employer workspace" not in graduate_response.text
 
 
 def test_admin_can_export_applicants(transition_api):
