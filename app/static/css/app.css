@@ -718,6 +718,112 @@ a {
   opacity: 0.65;
 }
 
+.graduate-capabilities {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.graduate-jobs-card {
+  grid-column: 1 / -1;
+}
+
+.workspace-jobs,
+.workspace-my-applications {
+  display: grid;
+  width: 100%;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.workspace-job {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #dfe5ec;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.workspace-job-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.workspace-job-header h3 {
+  margin: 0 0 0.3rem;
+  font-family: var(--brand-font-display);
+  font-size: 1.1rem;
+}
+
+.app-main .workspace-job-company {
+  margin: 0 0 0.65rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.workspace-apply-mode {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.5rem;
+  border-radius: 999px;
+  background: #f3f6f9;
+  color: var(--brand-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.app-main .workspace-job-description {
+  margin: 0 0 0.65rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.app-main .workspace-job-deadline {
+  margin: 0 0 0.65rem;
+  font-size: 0.8rem;
+}
+
+.workspace-job-apply {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #e8edf2;
+}
+
+.workspace-job-apply summary {
+  color: #284f72;
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.workspace-external-action {
+  margin-top: 0.75rem;
+}
+
+.workspace-application-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid #dfe5ec;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.workspace-application-row h3 {
+  margin: 0;
+  font-family: var(--brand-font-display);
+  font-size: 0.92rem;
+}
+
+.app-main .workspace-application-row p {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+}
+
 @media (max-width: 850px) {
   .workspace-capabilities {
     grid-template-columns: repeat(2, minmax(0, 1fr));

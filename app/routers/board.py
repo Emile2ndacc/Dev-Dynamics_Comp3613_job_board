@@ -36,11 +36,21 @@ class ActorBody(BaseModel):
     actor_id: int
 
 
+class GraduateActorBody(BaseModel):
+    actor_id: int | None = Field(
+        default=None,
+        description="Legacy compatibility; the authenticated graduate is used.",
+    )
+
+
 class ApplyBody(BaseModel):
     listing_id: int
     cover_letter: str
     resume_text: str | None = None
-    actor_id: int
+    actor_id: int | None = Field(
+        default=None,
+        description="Legacy compatibility; the authenticated graduate is used.",
+    )
 
 
 class TransitionBody(BaseModel):
@@ -58,8 +68,15 @@ def login(body: LoginBody) -> dict[str, Any]:
 
 
 @router.post("/graduates/subscribe")
-def subscribe(body: ActorBody) -> dict[str, Any]:
-    result = listings.subscribe(body.actor_id)
+def subscribe(body: GraduateActorBody, actor: AuthDep) -> dict[str, Any]:
+    if actor.id is None:
+        raise HTTPException(status_code=401, detail="Could not validate credentials")
+    if actor.role != "graduate":
+        raise HTTPException(status_code=403, detail="graduates only")
+    if body.actor_id is not None and body.actor_id != actor.id:
+        raise HTTPException(status_code=403, detail="forbidden")
+
+    result = listings.subscribe(actor.id)
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result.get("error"))
     return result
@@ -118,9 +135,16 @@ def notify(listing_id: int, body: ActorBody) -> dict[str, Any]:
 
 
 @router.post("/graduates/applications")
-def apply(body: ApplyBody) -> dict[str, Any]:
+def apply(body: ApplyBody, actor: AuthDep) -> dict[str, Any]:
+    if actor.id is None:
+        raise HTTPException(status_code=401, detail="Could not validate credentials")
+    if actor.role != "graduate":
+        raise HTTPException(status_code=403, detail="graduates only")
+    if body.actor_id is not None and body.actor_id != actor.id:
+        raise HTTPException(status_code=403, detail="forbidden")
+
     result = applications.apply(
-        body.actor_id, body.listing_id, body.cover_letter, body.resume_text
+        actor.id, body.listing_id, body.cover_letter, body.resume_text
     )
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result.get("error"))

@@ -2,13 +2,14 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, SQLModel, create_engine, select
 
 from app import database
 from app.config import get_settings
 from app.main import app
 from app.models.application import Application
 from app.models.listing import Listing
+from app.models.subscription import Subscription
 from app.models.user import User
 from app.repositories.user import UserRepository
 from app.services import application_service, applications, board_auth, listings
@@ -58,6 +59,15 @@ def transition_api(monkeypatch):
                 email="graduate@example.com",
                 password="unused",
                 role="graduate",
+                programme="DCIT",
+                resume_text="Test graduate resume",
+            ),
+            "other_graduate": User(
+                username="other-graduate",
+                email="other-graduate@example.com",
+                password="unused",
+                role="graduate",
+                programme="OTHER",
             ),
             "admin": User(
                 username="admin",
@@ -301,6 +311,98 @@ def test_unauthenticated_user_cannot_access_applicants(transition_api):
     assert "Test resume" not in response.text
 
 
+def test_eligible_graduate_can_subscribe_and_apply(transition_api):
+    client, data = transition_api
+    graduate_id = data["users"]["graduate"]
+    _authenticate_as(client, graduate_id)
+
+    subscription_response = client.post(
+        "/api/graduates/subscribe",
+        json={},
+    )
+    application_response = client.post(
+        "/api/graduates/applications",
+        json={
+            "listing_id": data["listing_id"],
+            "cover_letter": "A concise application.",
+            "resume_text": "Graduate resume.",
+        },
+    )
+
+    assert subscription_response.status_code == 200
+    assert subscription_response.json()["ok"] is True
+    assert application_response.status_code == 200
+    application_data = application_response.json()
+    assert application_data["status"] == "submitted"
+    with Session(data["engine"]) as session:
+        subscriptions = session.exec(
+            select(Subscription).where(Subscription.graduate_id == graduate_id)
+        ).all()
+        application = session.get(Application, application_data["application_id"])
+        assert len(subscriptions) == 1
+        assert application is not None
+        assert application.cover_letter == "A concise application."
+        assert application.resume_text == "Graduate resume."
+
+
+def test_non_dcit_graduate_cannot_subscribe_or_apply(transition_api):
+    client, data = transition_api
+    _authenticate_as(client, data["users"]["other_graduate"])
+
+    subscription_response = client.post("/api/graduates/subscribe", json={})
+    application_response = client.post(
+        "/api/graduates/applications",
+        json={
+            "listing_id": data["listing_id"],
+            "cover_letter": "A concise application.",
+            "resume_text": "Graduate resume.",
+        },
+    )
+
+    assert subscription_response.status_code == 400
+    assert "DCIT" in subscription_response.json()["detail"]
+    assert application_response.status_code == 400
+    assert "DCIT" in application_response.json()["detail"]
+
+
+def test_graduate_actions_use_the_authenticated_identity(transition_api):
+    client, data = transition_api
+    _authenticate_as(client, data["users"]["graduate"])
+
+    subscription_response = client.post(
+        "/api/graduates/subscribe",
+        json={"actor_id": data["users"]["other_graduate"]},
+    )
+    application_response = client.post(
+        "/api/graduates/applications",
+        json={
+            "actor_id": data["users"]["other_graduate"],
+            "listing_id": data["listing_id"],
+            "cover_letter": "A concise application.",
+            "resume_text": "Graduate resume.",
+        },
+    )
+
+    assert subscription_response.status_code == 403
+    assert application_response.status_code == 403
+
+
+def test_unauthenticated_user_cannot_apply_as_a_graduate(transition_api):
+    client, data = transition_api
+
+    response = client.post(
+        "/api/graduates/applications",
+        json={
+            "actor_id": data["users"]["graduate"],
+            "listing_id": data["listing_id"],
+            "cover_letter": "A concise application.",
+            "resume_text": "Graduate resume.",
+        },
+    )
+
+    assert response.status_code == 401
+
+
 def test_graduate_can_only_access_their_own_applications(transition_api):
     client, data = transition_api
     graduate_id = data["users"]["graduate"]
@@ -387,8 +489,32 @@ def test_employer_home_shows_owned_listing_workflows(transition_api):
     graduate_response = client.get("/app")
 
     assert graduate_response.status_code == 200
-    assert "Board home" in graduate_response.text
+    assert "Graduate workspace" in graduate_response.text
     assert "Employer workspace" not in graduate_response.text
+
+
+def test_graduate_home_shows_eligible_job_and_application_workflows(transition_api):
+    client, data = transition_api
+    _authenticate_as(client, data["users"]["graduate"])
+
+    eligible_response = client.get("/app")
+
+    assert eligible_response.status_code == 200
+    assert "Graduate workspace" in eligible_response.text
+    assert "Browse published jobs" in eligible_response.text
+    assert 'id="refresh-jobs"' in eligible_response.text
+    assert 'id="subscribe-button"' in eligible_response.text
+    assert 'id="refresh-applications"' in eligible_response.text
+    assert 'data-eligible="true"' in eligible_response.text
+    assert "graduate.js?v=1" in eligible_response.text
+
+    _authenticate_as(client, data["users"]["other_graduate"])
+    ineligible_response = client.get("/app")
+
+    assert ineligible_response.status_code == 200
+    assert 'data-eligible="false"' in ineligible_response.text
+    assert 'id="subscribe-button"' not in ineligible_response.text
+    assert "Only DCIT programme graduates" in ineligible_response.text
 
 
 def test_admin_can_export_applicants(transition_api):
