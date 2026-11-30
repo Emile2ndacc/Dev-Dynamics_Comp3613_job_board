@@ -9,13 +9,18 @@ from app.config import get_settings
 from app.main import app
 from app.models.application import Application
 from app.models.listing import Listing
+from app.models.notification import Notification
 from app.models.subscription import Subscription
 from app.models.user import User
 from app.repositories.user import UserRepository
 from app.services import application_service, applications, board_auth, listings
 from app.services.auth_service import AuthService
 from app.services.user_service import UserService
-from app.utilities.security import create_access_token, verify_password
+from app.utilities.security import (
+    create_access_token,
+    encrypt_password,
+    verify_password,
+)
 
 
 @pytest.fixture
@@ -311,6 +316,46 @@ def test_unauthenticated_user_cannot_access_applicants(transition_api):
     assert "Test resume" not in response.text
 
 
+def test_all_roles_sign_in_to_the_shared_jobs_home(transition_api):
+    client, data = transition_api
+    credentials = [
+        ("owner", "owner"),
+        ("graduate", "graduate"),
+        ("admin", "admin"),
+    ]
+
+    with Session(data["engine"]) as session:
+        for user_key, _ in credentials:
+            user = session.get(User, data["users"][user_key])
+            user.password = encrypt_password("test-password")
+        session.commit()
+
+    for user_key, username in credentials:
+        client.cookies.clear()
+        login_response = client.post(
+            "/login",
+            data={"username": username, "password": "test-password"},
+            follow_redirects=False,
+        )
+
+        assert login_response.status_code == 303
+        assert login_response.headers["location"].endswith("/app")
+
+        home_response = client.get("/app")
+        assert home_response.status_code == 200
+        assert "Browse jobs" in home_response.text
+        assert "Quality Engineer" in home_response.text
+        if user_key == "admin":
+            assert "/admin" in home_response.text
+            assert "Admin workspace" in home_response.text
+        elif user_key == "owner":
+            assert "/workspace" in home_response.text
+            assert "Employer workspace" in home_response.text
+        else:
+            assert "/workspace" in home_response.text
+            assert "Graduate workspace" in home_response.text
+
+
 def test_eligible_graduate_can_subscribe_and_apply(transition_api):
     client, data = transition_api
     graduate_id = data["users"]["graduate"]
@@ -403,6 +448,136 @@ def test_unauthenticated_user_cannot_apply_as_a_graduate(transition_api):
     assert response.status_code == 401
 
 
+def test_admin_can_review_and_publish_pending_listings(transition_api):
+    client, data = transition_api
+    admin_id = data["users"]["admin"]
+    graduate_id = data["users"]["graduate"]
+    _authenticate_as(client, admin_id)
+
+    with Session(data["engine"]) as session:
+        listing = Listing(
+            employer_id=data["users"]["owner"],
+            title="Pending Analyst",
+            company="Example Co",
+            description="A listing awaiting review.",
+            apply_mode="collect",
+            deadline="2099-12-31",
+            status="pending",
+        )
+        session.add(listing)
+        session.add(Subscription(graduate_id=graduate_id))
+        session.commit()
+        session.refresh(listing)
+        listing_id = listing.id
+
+    pending_response = client.get("/api/admin/listings/pending")
+
+    assert pending_response.status_code == 200
+    assert [row["id"] for row in pending_response.json()["listings"]] == [listing_id]
+
+    publish_response = client.post(
+        f"/api/admin/listings/{listing_id}/publish",
+        json={},
+    )
+
+    assert publish_response.status_code == 200
+    assert publish_response.json()["notified"] is True
+    assert publish_response.json()["count"] == 1
+    with Session(data["engine"]) as session:
+        published_listing = session.get(Listing, listing_id)
+        notifications = session.exec(
+            select(Notification).where(Notification.user_id == graduate_id)
+        ).all()
+        assert published_listing is not None
+        assert published_listing.status == "published"
+        assert len(notifications) == 1
+        assert "Pending Analyst" in notifications[0].message
+
+    assert client.get("/api/admin/listings/pending").json()["listings"] == []
+
+
+def test_pending_listing_preview_and_full_list_are_newest_first(transition_api):
+    client, data = transition_api
+    _authenticate_as(client, data["users"]["admin"])
+
+    with Session(data["engine"]) as session:
+        pending_listings = [
+            Listing(
+                employer_id=data["users"]["owner"],
+                title=f"Pending role {index}",
+                company="Example Co",
+                description="Awaiting review.",
+                apply_mode="collect",
+                deadline="2099-12-31",
+                status="pending",
+            )
+            for index in range(5)
+        ]
+        session.add_all(pending_listings)
+        session.commit()
+        listing_ids = [listing.id for listing in pending_listings]
+
+    preview_response = client.get(
+        "/api/admin/listings/pending",
+        params={"limit": 3},
+    )
+    full_response = client.get("/api/admin/listings/pending")
+
+    assert preview_response.status_code == 200
+    assert [row["id"] for row in preview_response.json()["listings"]] == list(
+        reversed(listing_ids[-3:])
+    )
+    assert full_response.status_code == 200
+    assert [row["id"] for row in full_response.json()["listings"]] == list(
+        reversed(listing_ids)
+    )
+
+
+@pytest.mark.parametrize("role", ["owner", "graduate"])
+def test_only_authenticated_admins_can_review_or_publish(transition_api, role):
+    client, data = transition_api
+    _authenticate_as(client, data["users"][role])
+
+    pending_response = client.get("/api/admin/listings/pending")
+    publish_response = client.post(
+        f"/api/admin/listings/{data['listing_id']}/publish",
+        json={},
+    )
+
+    assert pending_response.status_code == 403
+    assert publish_response.status_code == 403
+
+
+def test_unauthenticated_users_cannot_review_or_publish(transition_api):
+    client, data = transition_api
+
+    pending_response = client.get("/api/admin/listings/pending")
+    publish_response = client.post(
+        f"/api/admin/listings/{data['listing_id']}/publish",
+        json={},
+    )
+
+    assert pending_response.status_code == 401
+    assert publish_response.status_code == 401
+
+
+def test_admin_listing_actions_reject_mismatched_legacy_actor_ids(transition_api):
+    client, data = transition_api
+    _authenticate_as(client, data["users"]["admin"])
+
+    pending_response = client.get(
+        "/api/admin/listings/pending",
+        params={"actor_id": data["users"]["owner"]},
+    )
+    publish_response = client.post(
+        f"/api/admin/listings/{data['listing_id']}/publish",
+        json={"actor_id": data["users"]["owner"]},
+    )
+
+    assert pending_response.status_code == 403
+    assert publish_response.status_code == 403
+
+
 def test_graduate_can_only_access_their_own_applications(transition_api):
     client, data = transition_api
     graduate_id = data["users"]["graduate"]
@@ -459,17 +634,43 @@ def test_admin_dashboard_shows_acceptance_capabilities(transition_api):
     assert "Review submissions" in response.text
     assert "Subscribers are notified automatically" in response.text
     assert "Export packages" in response.text
-    assert (
-        f"/api/admin/listings/pending?actor_id={data['users']['admin']}"
-        in response.text
-    )
+    assert "/admin/listings/pending" in response.text
+    assert "View pending listings" in response.text
+    assert 'id="pending-listings"' in response.text
+    assert 'data-pending-limit="3"' in response.text
+    assert 'href="/docs#/job-board/publish_api_admin_listings__listing_id__publish_post"' in response.text
+    assert 'id="export-form"' in response.text
+    assert 'href="/docs#/job-board/export_api_admin_listings__listing_id__export_get"' in response.text
+    assert "admin.js?v=2" in response.text
 
 
-def test_employer_home_shows_owned_listing_workflows(transition_api):
+def test_admin_can_open_full_pending_listings_page(transition_api):
+    client, data = transition_api
+    _authenticate_as(client, data["users"]["admin"])
+
+    response = client.get("/admin/listings/pending")
+
+    assert response.status_code == 200
+    assert "All pending listings" in response.text
+    assert 'data-pending-limit="all"' in response.text
+    assert 'id="refresh-pending"' in response.text
+    assert "admin.js?v=2" in response.text
+
+
+def test_role_workspaces_are_separate_from_the_shared_jobs_home(transition_api):
     client, data = transition_api
     _authenticate_as(client, data["users"]["owner"])
 
-    employer_response = client.get("/app")
+    employer_home = client.get("/app")
+
+    assert employer_home.status_code == 200
+    assert "Browse jobs" in employer_home.text
+    assert "Quality Engineer" in employer_home.text
+    assert "/workspace" in employer_home.text
+    assert "Employer workspace" in employer_home.text
+    assert "Review and advance" not in employer_home.text
+
+    employer_response = client.get("/workspace")
 
     assert employer_response.status_code == 200
     assert "Employer workspace" in employer_response.text
@@ -489,6 +690,9 @@ def test_employer_home_shows_owned_listing_workflows(transition_api):
     graduate_response = client.get("/app")
 
     assert graduate_response.status_code == 200
+    assert "Browse jobs" in graduate_response.text
+    assert "Quality Engineer" in graduate_response.text
+    assert "/workspace" in graduate_response.text
     assert "Graduate workspace" in graduate_response.text
     assert "Employer workspace" not in graduate_response.text
 
@@ -497,7 +701,10 @@ def test_graduate_home_shows_eligible_job_and_application_workflows(transition_a
     client, data = transition_api
     _authenticate_as(client, data["users"]["graduate"])
 
-    eligible_response = client.get("/app")
+    shared_home = client.get("/app")
+    assert "Quality Engineer" in shared_home.text
+
+    eligible_response = client.get("/workspace")
 
     assert eligible_response.status_code == 200
     assert "Graduate workspace" in eligible_response.text
@@ -509,7 +716,7 @@ def test_graduate_home_shows_eligible_job_and_application_workflows(transition_a
     assert "graduate.js?v=1" in eligible_response.text
 
     _authenticate_as(client, data["users"]["other_graduate"])
-    ineligible_response = client.get("/app")
+    ineligible_response = client.get("/workspace")
 
     assert ineligible_response.status_code == 200
     assert 'data-eligible="false"' in ineligible_response.text

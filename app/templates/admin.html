@@ -15,7 +15,7 @@
   </header>
 
   <div class="workspace-capabilities">
-    <article class="workspace-card">
+    <article class="workspace-card admin-listings-card">
       <div class="workspace-card-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none">
           <path d="M7 3.75h7l4 4v12.5H7z" />
@@ -27,9 +27,17 @@
       <p class="workspace-card-description">
         Check employer-submitted listings before they become visible to graduates.
       </p>
-      <a class="workspace-card-action" href="/api/admin/listings/pending?actor_id={{ user.id }}">
-        View pending listings <span aria-hidden="true">→</span>
+      <a class="workspace-card-action" href="/admin/listings/pending">
+        View all pending listings <span aria-hidden="true">→</span>
       </a>
+      <p id="pending-feedback" class="workspace-feedback" role="status" aria-live="polite">
+        Loading pending listings…
+      </p>
+      <div
+        id="pending-listings"
+        class="workspace-pending-listings"
+        data-pending-limit="3"
+      ></div>
     </article>
 
     <article class="workspace-card">
@@ -42,13 +50,18 @@
       <p class="workspace-card-label">Publishing</p>
       <h2>Publish &amp; notify</h2>
       <p class="workspace-card-description">
-        Approve a pending listing to share it with graduates.
+        Publish a pending listing from the review list. Subscribers are notified automatically.
       </p>
       <p class="workspace-card-note">
-        Subscribers are notified automatically when a listing is published.
+        Use the publish action on a pending listing, or inspect the endpoint in the API docs.
       </p>
-      <a class="workspace-card-action" href="/docs">
-        Open publishing API <span aria-hidden="true">→</span>
+      <a
+        class="workspace-card-action"
+        href="/docs#/job-board/publish_api_admin_listings__listing_id__publish_post"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Open publishing API <span aria-hidden="true">↗</span>
       </a>
     </article>
 
@@ -61,15 +74,34 @@
       <p class="workspace-card-label">Applicants</p>
       <h2>Export packages</h2>
       <p class="workspace-card-description">
-        Retrieve the applicant package for a listing using its listing ID.
+        Enter a listing ID to retrieve and download its applicant package.
       </p>
-      <p class="workspace-card-note">
-        Handle applicant information carefully and export only when needed.
-      </p>
-      <a class="workspace-card-action" href="/docs">
-        Open export API <span aria-hidden="true">→</span>
+      <form id="export-form" class="workspace-form">
+        <label for="export-listing-id">
+          Listing ID
+          <input id="export-listing-id" name="listing_id" type="number" min="1" step="1" required>
+        </label>
+        <button class="workspace-card-action" type="submit">
+          <span class="workspace-action-label">Export applicant package</span>
+          <span aria-hidden="true">→</span>
+        </button>
+        <p id="export-feedback" class="workspace-feedback" role="status" aria-live="polite" hidden></p>
+      </form>
+      <a
+        class="workspace-docs-link"
+        href="/docs#/job-board/export_api_admin_listings__listing_id__export_get"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Open export API <span aria-hidden="true">↗</span>
       </a>
+      <a id="download-export" class="workspace-docs-link" hidden>Download JSON package</a>
+      <pre id="export-output" class="workspace-code-output" aria-label="Exported applicant package" hidden></pre>
     </article>
   </div>
 </section>
+{% endblock %}
+
+{% block subpage_scripts %}
+<script src="{{ url_for('static', path='js/admin.js') }}?v=2" defer></script>
 {% endblock %}

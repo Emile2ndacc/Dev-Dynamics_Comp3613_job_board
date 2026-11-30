@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.dependencies.auth import AuthDep
+from app.models.user import User
 from app.services import applications, listings
 from app.services import board_auth as auth
 
@@ -32,14 +33,17 @@ class ListingBody(BaseModel):
     )
 
 
-class ActorBody(BaseModel):
-    actor_id: int
-
-
 class GraduateActorBody(BaseModel):
     actor_id: int | None = Field(
         default=None,
         description="Legacy compatibility; the authenticated graduate is used.",
+    )
+
+
+class AdminActorBody(BaseModel):
+    actor_id: int | None = Field(
+        default=None,
+        description="Legacy compatibility; the authenticated administrator is used.",
     )
 
 
@@ -57,6 +61,16 @@ class TransitionBody(BaseModel):
     action: str = Field(
         description="mark_reviewed | shortlist | reject | hire | reopen"
     )
+
+
+def _admin_actor_id(actor: User, legacy_actor_id: int | None = None) -> int:
+    if actor.id is None:
+        raise HTTPException(status_code=401, detail="Could not validate credentials")
+    if actor.role != "admin":
+        raise HTTPException(status_code=403, detail="admin only")
+    if legacy_actor_id is not None and legacy_actor_id != actor.id:
+        raise HTTPException(status_code=403, detail="forbidden")
+    return actor.id
 
 
 @router.post("/auth/login")
@@ -88,11 +102,13 @@ def jobs() -> dict[str, Any]:
 
 
 @router.get("/admin/listings/pending")
-def pending(actor_id: int) -> dict[str, Any]:
-    actor = auth.get_user(actor_id)
-    if not actor or actor["role"] != "admin":
-        raise HTTPException(status_code=403, detail="admin only")
-    return {"listings": listings.list_pending_for_admin()}
+def pending(
+    actor: AuthDep,
+    limit: int | None = Query(default=None, ge=1),
+    actor_id: int | None = None,
+) -> dict[str, Any]:
+    _admin_actor_id(actor, actor_id)
+    return {"listings": listings.list_pending_for_admin(limit)}
 
 
 @router.post("/employer/listings")
@@ -119,16 +135,26 @@ def submit_listing(body: ListingBody, actor: AuthDep) -> dict[str, Any]:
 
 
 @router.post("/admin/listings/{listing_id}/publish")
-def publish(listing_id: int, body: ActorBody) -> dict[str, Any]:
-    result = listings.publish_listing(body.actor_id, listing_id)
+def publish(
+    listing_id: int,
+    body: AdminActorBody,
+    actor: AuthDep,
+) -> dict[str, Any]:
+    admin_id = _admin_actor_id(actor, body.actor_id)
+    result = listings.publish_listing(admin_id, listing_id)
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result.get("error"))
     return result
 
 
 @router.post("/admin/listings/{listing_id}/notify")
-def notify(listing_id: int, body: ActorBody) -> dict[str, Any]:
-    result = listings.notify_subscribers(body.actor_id, listing_id)
+def notify(
+    listing_id: int,
+    body: AdminActorBody,
+    actor: AuthDep,
+) -> dict[str, Any]:
+    admin_id = _admin_actor_id(actor, body.actor_id)
+    result = listings.notify_subscribers(admin_id, listing_id)
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result.get("error"))
     return result

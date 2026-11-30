@@ -3,9 +3,22 @@
 {% block content %}
 <div class="app-shell">
   <header class="app-topbar">
-    <a class="brand-wordmark" href="{{ url_for('index_view') }}">HireBoard</a>
+    <div class="app-topbar-left">
+      <a class="brand-wordmark" href="{{ url_for('user_home_view') }}">HireBoard</a>
+      {% if user.role == 'admin' %}
+      <a
+        class="app-workspace-link {{ 'is-active' if request.url.path == '/admin' }}"
+        href="{{ url_for('admin_home_view') }}"
+      >Admin workspace</a>
+      {% elif user.role == 'employer' or user.role == 'graduate' %}
+      <a
+        class="app-workspace-link {{ 'is-active' if request.url.path == '/workspace' }}"
+        href="{{ url_for('role_workspace_view') }}"
+      >{{ 'Employer' if user.role == 'employer' else 'Graduate' }} workspace</a>
+      {% endif %}
+    </div>
     <nav class="app-topnav" aria-label="App">
-      <a class="{{ 'is-active' if request.url.path.startswith('/app') }}" href="{{ url_for('user_home_view') }}">Home</a>
+      <a class="{{ 'is-active' if request.url.path == '/app' }}" href="{{ url_for('user_home_view') }}">Home</a>
       <a href="/docs">API docs</a>
       <a href="{{ url_for('logout') }}">Sign out</a>
       <span>{{ user.username }}</span>
