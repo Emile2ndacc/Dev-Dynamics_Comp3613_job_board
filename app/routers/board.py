@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
+from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from app.dependencies.auth import AuthDep
+from app.models.user import User
 from app.services import applications, listings
 from app.services import board_auth as auth
+from app.services.application_documents import read_application_document
 
 router = APIRouter(tags=["job-board"])
 
@@ -26,24 +29,50 @@ class ListingBody(BaseModel):
     apply_mode: str = Field(description="collect | external")
     deadline: str = Field(description="ISO date YYYY-MM-DD")
     external_url: str | None = None
-    actor_id: int = Field(description="Acting user id (demo auth)")
+    actor_id: int | None = Field(
+        default=None,
+        description="Legacy compatibility; the authenticated employer is used.",
+    )
 
 
-class ActorBody(BaseModel):
-    actor_id: int
+class GraduateActorBody(BaseModel):
+    actor_id: int | None = Field(
+        default=None,
+        description="Legacy compatibility; the authenticated graduate is used.",
+    )
+
+
+class AdminActorBody(BaseModel):
+    actor_id: int | None = Field(
+        default=None,
+        description="Legacy compatibility; the authenticated administrator is used.",
+    )
 
 
 class ApplyBody(BaseModel):
     listing_id: int
     cover_letter: str
     resume_text: str | None = None
-    actor_id: int
+    actor_id: int | None = Field(
+        default=None,
+        description="Legacy compatibility; the authenticated graduate is used.",
+    )
 
 
 class TransitionBody(BaseModel):
     action: str = Field(
         description="mark_reviewed | shortlist | reject | hire | reopen"
     )
+
+
+def _admin_actor_id(actor: User, legacy_actor_id: int | None = None) -> int:
+    if actor.id is None:
+        raise HTTPException(status_code=401, detail="Could not validate credentials")
+    if actor.role != "admin":
+        raise HTTPException(status_code=403, detail="admin only")
+    if legacy_actor_id is not None and legacy_actor_id != actor.id:
+        raise HTTPException(status_code=403, detail="forbidden")
+    return actor.id
 
 
 @router.post("/auth/login")
@@ -55,8 +84,15 @@ def login(body: LoginBody) -> dict[str, Any]:
 
 
 @router.post("/graduates/subscribe")
-def subscribe(body: ActorBody) -> dict[str, Any]:
-    result = listings.subscribe(body.actor_id)
+def subscribe(body: GraduateActorBody, actor: AuthDep) -> dict[str, Any]:
+    if actor.id is None:
+        raise HTTPException(status_code=401, detail="Could not validate credentials")
+    if actor.role != "graduate":
+        raise HTTPException(status_code=403, detail="graduates only")
+    if body.actor_id is not None and body.actor_id != actor.id:
+        raise HTTPException(status_code=403, detail="forbidden")
+
+    result = listings.subscribe(actor.id)
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result.get("error"))
     return result
@@ -68,17 +104,26 @@ def jobs() -> dict[str, Any]:
 
 
 @router.get("/admin/listings/pending")
-def pending(actor_id: int) -> dict[str, Any]:
-    actor = auth.get_user(actor_id)
-    if not actor or actor["role"] != "admin":
-        raise HTTPException(status_code=403, detail="admin only")
-    return {"listings": listings.list_pending_for_admin()}
+def pending(
+    actor: AuthDep,
+    limit: int | None = Query(default=None, ge=1),
+    actor_id: int | None = None,
+) -> dict[str, Any]:
+    _admin_actor_id(actor, actor_id)
+    return {"listings": listings.list_pending_for_admin(limit)}
 
 
 @router.post("/employer/listings")
-def submit_listing(body: ListingBody) -> dict[str, Any]:
+def submit_listing(body: ListingBody, actor: AuthDep) -> dict[str, Any]:
+    if actor.id is None:
+        raise HTTPException(status_code=401, detail="Could not validate credentials")
+    if actor.role != "employer":
+        raise HTTPException(status_code=403, detail="employers only")
+    if body.actor_id is not None and body.actor_id != actor.id:
+        raise HTTPException(status_code=403, detail="forbidden")
+
     result = listings.submit_listing(
-        body.actor_id,
+        actor.id,
         body.title,
         body.company,
         body.description,
@@ -92,25 +137,78 @@ def submit_listing(body: ListingBody) -> dict[str, Any]:
 
 
 @router.post("/admin/listings/{listing_id}/publish")
-def publish(listing_id: int, body: ActorBody) -> dict[str, Any]:
-    result = listings.publish_listing(body.actor_id, listing_id)
+def publish(
+    listing_id: int,
+    body: AdminActorBody,
+    actor: AuthDep,
+) -> dict[str, Any]:
+    admin_id = _admin_actor_id(actor, body.actor_id)
+    result = listings.publish_listing(admin_id, listing_id)
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result.get("error"))
     return result
 
 
 @router.post("/admin/listings/{listing_id}/notify")
-def notify(listing_id: int, body: ActorBody) -> dict[str, Any]:
-    result = listings.notify_subscribers(body.actor_id, listing_id)
+def notify(
+    listing_id: int,
+    body: AdminActorBody,
+    actor: AuthDep,
+) -> dict[str, Any]:
+    admin_id = _admin_actor_id(actor, body.actor_id)
+    result = listings.notify_subscribers(admin_id, listing_id)
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result.get("error"))
     return result
 
 
 @router.post("/graduates/applications")
-def apply(body: ApplyBody) -> dict[str, Any]:
+def apply(body: ApplyBody, actor: AuthDep) -> dict[str, Any]:
+    if actor.id is None:
+        raise HTTPException(status_code=401, detail="Could not validate credentials")
+    if actor.role != "graduate":
+        raise HTTPException(status_code=403, detail="graduates only")
+    if body.actor_id is not None and body.actor_id != actor.id:
+        raise HTTPException(status_code=403, detail="forbidden")
+
     result = applications.apply(
-        body.actor_id, body.listing_id, body.cover_letter, body.resume_text
+        actor.id, body.listing_id, body.cover_letter, body.resume_text
+    )
+    if not result.get("ok"):
+        raise HTTPException(status_code=400, detail=result.get("error"))
+    return result
+
+
+@router.post("/graduates/applications/upload")
+async def apply_with_uploads(
+    actor: AuthDep,
+    listing_id: Annotated[int, Form()],
+    cover_letter: Annotated[UploadFile, File()],
+    resume: Annotated[UploadFile, File()],
+) -> dict[str, Any]:
+    if actor.id is None:
+        raise HTTPException(status_code=401, detail="Could not validate credentials")
+    if actor.role != "graduate":
+        raise HTTPException(status_code=403, detail="graduates only")
+    if actor.programme != "DCIT":
+        raise HTTPException(status_code=400, detail="DCIT graduates only")
+
+    try:
+        cover_letter_document = await read_application_document(
+            cover_letter,
+            "cover_letter",
+        )
+        resume_document = await read_application_document(resume, "resume")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        await cover_letter.close()
+        await resume.close()
+
+    result = applications.apply_with_documents(
+        actor.id,
+        listing_id,
+        (cover_letter_document, resume_document),
     )
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result.get("error"))
@@ -126,6 +224,40 @@ def my_apps(actor: AuthDep) -> dict[str, Any]:
     if not result.get("ok"):
         raise HTTPException(status_code=403, detail=result.get("error"))
     return {"applications": result["applications"]}
+
+
+@router.get("/applications/{application_id}/documents/{document_type}")
+def application_document(
+    application_id: int,
+    document_type: str,
+    actor: AuthDep,
+) -> Response:
+    if actor.id is None:
+        raise HTTPException(status_code=401, detail="Could not validate credentials")
+
+    result = applications.get_application_document(
+        actor.id,
+        application_id,
+        document_type,
+    )
+    if not result.get("ok"):
+        error = result.get("error")
+        if error == "forbidden":
+            raise HTTPException(status_code=403, detail=error)
+        raise HTTPException(status_code=404, detail=error)
+
+    document = result["document"]
+    return Response(
+        content=document.contents,
+        media_type=document.media_type,
+        headers={
+            "Content-Disposition": (
+                f"attachment; filename*=UTF-8''{quote(document.filename, safe='')}"
+            ),
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/listings/{listing_id}/applicants")

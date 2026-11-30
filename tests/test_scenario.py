@@ -232,6 +232,7 @@ def test_hired_application_is_terminal():
 
 def test_non_dcit_graduate_cannot_apply():
     graduate = login_user("grad.other@example.com")
+    authenticate_user(graduate)
 
     with Session(engine) as session:
         listing_row = session.exec(
@@ -254,6 +255,7 @@ def test_non_dcit_graduate_cannot_apply():
 
 def test_external_listing_cannot_collect_on_platform_application():
     graduate = login_user("grad.dcit@example.com")
+    authenticate_user(graduate)
 
     with Session(engine) as session:
         employer = session.exec(

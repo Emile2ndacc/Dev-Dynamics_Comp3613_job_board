@@ -49,11 +49,16 @@ def list_jobs_for_graduates() -> list[dict[str, Any]]:
         return published
 
 
-def list_pending_for_admin() -> list[dict[str, Any]]:
+def list_pending_for_admin(limit: int | None = None) -> list[dict[str, Any]]:
     with Session(engine) as session:
-        rows = session.exec(
-            select(Listing).where(Listing.status == "pending").order_by(Listing.id)
-        ).all()
+        statement = (
+            select(Listing)
+            .where(Listing.status == "pending")
+            .order_by(Listing.id.desc())
+        )
+        if limit is not None:
+            statement = statement.limit(limit)
+        rows = session.exec(statement).all()
         return [r.model_dump() for r in rows]
 
 
