@@ -147,7 +147,13 @@
     const heading = document.createElement("div");
     heading.className = "workspace-applicant-heading";
     appendText(heading, "h4", "", `Application #${application.id}`);
-    appendText(heading, "span", "workspace-status-badge", application.status);
+    const statusBadge = appendText(
+      heading,
+      "span",
+      "workspace-status-badge",
+      application.status,
+    );
+    statusBadge.dataset.status = application.status;
     article.append(heading);
 
     appendText(

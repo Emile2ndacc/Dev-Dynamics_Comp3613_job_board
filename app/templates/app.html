@@ -18,12 +18,10 @@
         </p>
       </div>
       <div class="jobs-summary" role="status" aria-live="polite" aria-atomic="true">
+        <span id="jobs-result-label" class="jobs-summary-label">Available</span>
         <span id="jobs-result-count" class="jobs-summary-number">{{ jobs|length }}</span>
-        <span class="jobs-summary-copy">
-          <span id="jobs-result-label" class="jobs-summary-label">
-            {{ 'opportunity' if jobs|length == 1 else 'opportunities' }} available
-          </span>
-          <span class="jobs-summary-note">with active deadlines</span>
+        <span id="jobs-result-note" class="jobs-summary-note">
+          {{ 'Job' if jobs|length == 1 else 'Jobs' }}
         </span>
       </div>
     </div>
@@ -64,7 +62,16 @@
     >
       <div class="workspace-job-header">
         <div class="workspace-job-identity">
-          <span class="workspace-company-mark" aria-hidden="true">{{ job.company[:1]|upper if job.company else '?' }}</span>
+          <span class="workspace-company-mark" aria-hidden="true">
+            {% if job.company %}
+            {{ job.company[:1]|upper|e }}
+            {% else %}
+            <svg class="workspace-company-fallback" viewBox="0 0 24 24" focusable="false">
+              <rect x="3.5" y="7.5" width="17" height="12" rx="2"></rect>
+              <path d="M8 7.5V5.8a1.8 1.8 0 0 1 1.8-1.8h4.4A1.8 1.8 0 0 1 16 5.8v1.7M3.5 12h17M10 12v2h4v-2"></path>
+            </svg>
+            {% endif %}
+          </span>
           <div class="workspace-job-heading">
             <h3>{{ job.title|e }}</h3>
             <p class="workspace-job-company">{{ job.company|e }}</p>
@@ -84,7 +91,7 @@
         <span class="workspace-job-meta-item">Apply by {{ job.deadline|e }}</span>
       </div>
       <details class="workspace-job-details">
-        <summary class="workspace-job-button workspace-job-button-secondary">View job details</summary>
+        <summary class="workspace-job-button workspace-job-button-primary">View job details</summary>
         <p class="workspace-job-description">{{ job.description|e }}</p>
       </details>
 
@@ -149,6 +156,6 @@
 {% block subpage_scripts %}
 <script src="{{ url_for('static', path='js/job-search.js') }}?v=1" defer></script>
 {% if user.role == 'graduate' %}
-<script src="{{ url_for('static', path='js/graduate.js') }}?v=4" defer></script>
+<script src="{{ url_for('static', path='js/graduate.js') }}?v=5" defer></script>
 {% endif %}
 {% endblock %}

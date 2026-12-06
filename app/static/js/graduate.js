@@ -111,6 +111,36 @@
     return element;
   }
 
+  function createCompanyMark(companyName) {
+    const mark = document.createElement("span");
+    mark.className = "workspace-company-mark";
+    mark.setAttribute("aria-hidden", "true");
+    const initial =
+      typeof companyName === "string" ? companyName.trim().charAt(0).toUpperCase() : "";
+    if (initial) {
+      mark.textContent = initial;
+      return mark;
+    }
+
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.classList.add("workspace-company-fallback");
+    const briefcase = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    briefcase.setAttribute("x", "3.5");
+    briefcase.setAttribute("y", "7.5");
+    briefcase.setAttribute("width", "17");
+    briefcase.setAttribute("height", "12");
+    briefcase.setAttribute("rx", "2");
+    const details = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    details.setAttribute(
+      "d",
+      "M8 7.5V5.8a1.8 1.8 0 0 1 1.8-1.8h4.4A1.8 1.8 0 0 1 16 5.8v1.7M3.5 12h17M10 12v2h4v-2",
+    );
+    svg.append(briefcase, details);
+    mark.append(svg);
+    return mark;
+  }
+
   function addActionLink(parent, label, href) {
     const link = document.createElement("a");
     link.className = "workspace-card-action workspace-external-action";
@@ -189,15 +219,14 @@
     heading.className = "workspace-job-header";
     const identity = document.createElement("div");
     identity.className = "workspace-job-identity";
-    const companyInitial = job.company.trim().charAt(0).toUpperCase() || "?";
-    const companyMark = appendText(identity, "span", "workspace-company-mark", companyInitial);
-    companyMark.setAttribute("aria-hidden", "true");
+    const company = typeof job.company === "string" ? job.company : "";
+    identity.append(createCompanyMark(company));
     const jobHeading = document.createElement("div");
     jobHeading.className = "workspace-job-heading";
     const title = document.createElement("h3");
     title.textContent = job.title;
     jobHeading.append(title);
-    appendText(jobHeading, "p", "workspace-job-company", job.company);
+    appendText(jobHeading, "p", "workspace-job-company", company);
     identity.append(jobHeading);
     const applyModeLabel =
       job.apply_mode === "collect"
@@ -316,7 +345,13 @@
         link.textContent = `Download ${attachment.filename}`;
         details.append(link);
       }
-      appendText(row, "span", "workspace-status-badge", application.status);
+      const statusBadge = appendText(
+        row,
+        "span",
+        "workspace-status-badge",
+        application.status,
+      );
+      statusBadge.dataset.status = application.status;
       row.prepend(details);
       myApplications.append(row);
     }

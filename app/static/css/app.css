@@ -612,7 +612,7 @@ a {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 1.5rem;
+  gap: 1.2rem;
   margin-bottom: 2rem;
 }
 
@@ -647,14 +647,14 @@ a {
   --brand-accent: #214d30;
   --brand-accent-ink: #fff;
   --brand-accent-2: #3d7a53;
-  padding: clamp(0.9rem, 2.5vw, 1.5rem);
+  padding: clamp(0.7rem, 2vw, 1.05rem);
   border: 1px solid color-mix(in srgb, #214d30 9%, #fff);
   border-radius: 1.2rem;
   background: #f8faf8;
 }
 
 .jobs-hero {
-  padding: clamp(1.1rem, 3vw, 2rem);
+  padding: clamp(0.8rem, 2.2vw, 1.4rem);
   border: 1px solid color-mix(in srgb, #3d7a53 17%, #fff);
   border-radius: 1rem;
   background:
@@ -689,37 +689,61 @@ a {
 }
 
 .jobs-summary {
-  display: flex;
-  min-width: 14rem;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.95rem 1.15rem;
+  display: grid;
+  min-width: 8.5rem;
+  min-height: 6rem;
+  grid-template-areas:
+    "label"
+    "number"
+    "note";
+  align-content: center;
+  justify-items: center;
+  gap: 0.08rem;
+  padding: 0.55rem 0.8rem;
   border-radius: 0.85rem;
   background: #214d30;
   box-shadow: 0 7px 18px rgba(33, 77, 48, 0.16);
   color: #fff;
+  text-align: center;
 }
 
 .jobs-summary-number {
+  grid-area: number;
   font-family: var(--brand-font-display);
-  font-size: 2.2rem;
+  font-size: 2rem;
   font-weight: 800;
   line-height: 1;
 }
 
-.jobs-summary-copy {
-  display: grid;
-  gap: 0.15rem;
-}
-
 .jobs-summary-label {
-  font-size: 0.9rem;
+  grid-area: label;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.7rem;
   font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .jobs-summary-note {
-  color: rgba(255, 255, 255, 0.76);
-  font-size: 0.73rem;
+  grid-area: note;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.jobs-summary {
+  position: relative;
+}
+
+.jobs-summary::before {
+  position: absolute;
+  inset: 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 0.6rem;
+  content: "";
+  pointer-events: none;
 }
 
 .jobs-controls {
@@ -727,7 +751,7 @@ a {
   grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.34fr) auto;
   align-items: end;
   gap: 0.7rem;
-  margin-top: 1.4rem;
+  margin-top: 1rem;
   padding: 0.75rem;
   border: 1px solid color-mix(in srgb, #214d30 12%, #fff);
   border-radius: 0.9rem;
@@ -918,6 +942,12 @@ a {
   border-radius: 0.75rem;
   background: #fff;
   box-shadow: 0 4px 14px rgba(33, 77, 48, 0.06);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+.employer-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 9px 20px rgba(33, 77, 48, 0.11);
 }
 
 .employer-stat-label {
@@ -1218,6 +1248,31 @@ a {
   text-transform: capitalize;
 }
 
+.workspace-status-badge[data-status="submitted"] {
+  background: #e7efff;
+  color: #264f9e;
+}
+
+.workspace-status-badge[data-status="reviewed"] {
+  background: #fff0dc;
+  color: #8a5318;
+}
+
+.workspace-status-badge[data-status="shortlisted"] {
+  background: #f0e9ff;
+  color: #6140a0;
+}
+
+.workspace-status-badge[data-status="hired"] {
+  background: #e4f4e8;
+  color: #24633a;
+}
+
+.workspace-status-badge[data-status="rejected"] {
+  background: #fbe8e8;
+  color: #a33333;
+}
+
 .app-main .workspace-applicant-meta {
   margin: 0 0 0.65rem;
   font-size: 0.8rem;
@@ -1312,9 +1367,9 @@ a {
   background: #ffffff;
   box-shadow: 0 5px 16px rgba(34, 48, 39, 0.06);
   transition:
-    transform 180ms ease,
-    box-shadow 180ms ease,
-    border-color 180ms ease;
+    transform 200ms ease,
+    box-shadow 200ms ease,
+    border-color 200ms ease;
 }
 
 .workspace-job:hover {
@@ -1340,17 +1395,28 @@ a {
 
 .workspace-company-mark {
   display: grid;
-  width: 3.15rem;
-  height: 3.15rem;
-  flex: 0 0 3.15rem;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: 0 0 3.5rem;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--brand-accent-2) 24%, #fff);
-  border-radius: 0.7rem;
-  background: color-mix(in srgb, var(--brand-accent-2) 12%, #fff);
-  color: var(--brand-ink);
+  border: 2px solid color-mix(in srgb, #fff 58%, #3d7a53);
+  border-radius: 50%;
+  background: linear-gradient(140deg, #3d7a53, #214d30);
+  color: #fff;
   font-family: var(--brand-font-display);
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   font-weight: 800;
+  box-shadow: 0 4px 10px rgba(33, 77, 48, 0.15);
+}
+
+.workspace-company-fallback {
+  width: 1.55rem;
+  height: 1.55rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
 }
 
 .workspace-job-heading {
@@ -1442,18 +1508,18 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.45rem;
-  padding: 0.58rem 0.9rem;
+  min-height: 3rem;
+  padding: 0.75rem 1.25rem;
   border: 1px solid transparent;
-  border-radius: 0.5rem;
+  border-radius: 0.625rem;
   font-size: 0.86rem;
   font-weight: 700;
   cursor: pointer;
   list-style: none;
   transition:
-    transform 150ms ease,
-    background-color 150ms ease,
-    border-color 150ms ease;
+    transform 200ms ease,
+    background-color 200ms ease,
+    border-color 200ms ease;
 }
 
 .workspace-job-button::-webkit-details-marker {
@@ -1468,17 +1534,7 @@ a {
 .workspace-job-button-primary:hover {
   transform: translateY(-1px);
   background: color-mix(in srgb, var(--brand-accent) 88%, #000);
-}
-
-.workspace-job-button-secondary {
-  border-color: color-mix(in srgb, var(--brand-accent-2) 38%, #fff);
-  background: #fff;
-  color: var(--brand-ink);
-}
-
-.workspace-job-button-secondary:hover {
-  transform: translateY(-1px);
-  background: color-mix(in srgb, var(--brand-accent-2) 8%, #fff);
+  color: var(--brand-accent-ink);
 }
 
 .workspace-job-button:focus-visible {
@@ -1565,7 +1621,7 @@ a {
   }
 
   .jobs-hero {
-    padding: 1rem;
+    padding: 0.75rem;
   }
 
   .jobs-controls {
@@ -1588,12 +1644,18 @@ a {
 
 @media (prefers-reduced-motion: reduce) {
   .workspace-job,
+  .workspace-job-button,
+  .employer-stat-card,
   .jobs-clear-filter,
   .app-topnav a {
     transition: none;
   }
 
   .workspace-job:hover {
+    transform: none;
+  }
+
+  .employer-stat-card:hover {
     transform: none;
   }
 
