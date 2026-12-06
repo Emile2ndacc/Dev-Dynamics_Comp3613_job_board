@@ -246,7 +246,12 @@
     if (typeof job.employment_type === "string" && job.employment_type.trim()) {
       appendText(metadata, "span", "workspace-job-meta-item", job.employment_type.trim());
     }
-    appendText(metadata, "span", "workspace-job-meta-item", `Apply by ${job.deadline}`);
+    appendText(
+      metadata,
+      "span",
+      "workspace-job-meta-item",
+      `Target closing date ${job.deadline}`,
+    );
     article.append(metadata);
     appendText(article, "p", "workspace-job-description", job.description);
 
@@ -307,7 +312,7 @@
         jobListings,
         "p",
         "workspace-job-deadline",
-        "There are no published opportunities with an active deadline right now.",
+        "There are no published opportunities open for applications right now.",
       );
     }
   }

@@ -1253,6 +1253,21 @@ a {
   color: #264f9e;
 }
 
+.workspace-status-badge[data-status="pending"] {
+  background: #fff0dc;
+  color: #8a5318;
+}
+
+.workspace-status-badge[data-status="published"] {
+  background: #e4f4e8;
+  color: #24633a;
+}
+
+.workspace-status-badge[data-status="filled"] {
+  background: #edf0f2;
+  color: #4b5560;
+}
+
 .workspace-status-badge[data-status="reviewed"] {
   background: #fff0dc;
   color: #8a5318;

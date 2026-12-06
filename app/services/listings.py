@@ -37,18 +37,26 @@ def subscribe(graduate_id: int) -> dict[str, Any]:
 def list_jobs_for_graduates() -> list[dict[str, Any]]:
     with Session(engine) as session:
         rows = session.exec(select(Listing).order_by(Listing.id)).all()
-        today = date.today()
         published = []
         for listing in rows:
             if listing.status != "published":
                 continue
             try:
-                deadline = date.fromisoformat(listing.deadline)
+                date.fromisoformat(listing.deadline)
             except (TypeError, ValueError):
                 continue
-            if deadline >= today:
-                published.append(listing.model_dump())
+            published.append(listing.model_dump())
         return published
+
+
+def list_employer_listings(employer_id: int) -> list[dict[str, Any]]:
+    with Session(engine) as session:
+        rows = session.exec(
+            select(Listing)
+            .where(Listing.employer_id == employer_id)
+            .order_by(Listing.id.desc())
+        ).all()
+        return [listing.model_dump() for listing in rows]
 
 
 def list_pending_for_admin(limit: int | None = None) -> list[dict[str, Any]]:
@@ -69,17 +77,9 @@ def employer_dashboard_stats(employer_id: int) -> dict[str, int]:
         owned_listings = session.exec(
             select(Listing).where(Listing.employer_id == employer_id)
         ).all()
-        today = date.today()
-        active_listings = 0
-        for listing in owned_listings:
-            if listing.status != "published":
-                continue
-            try:
-                deadline = date.fromisoformat(listing.deadline)
-            except (TypeError, ValueError):
-                continue
-            if deadline >= today:
-                active_listings += 1
+        active_listings = sum(
+            listing.status == "published" for listing in owned_listings
+        )
 
         application_status_counts = session.exec(
             select(Application.status, func.count(Application.id))
@@ -129,6 +129,31 @@ def submit_listing(
         session.commit()
         session.refresh(listing)
         return {"ok": True, "listing_id": listing.id, "status": status}
+
+
+def mark_listing_filled(employer_id: int, listing_id: int) -> dict[str, Any]:
+    user = get_user(employer_id)
+    if not user or user["role"] != "employer":
+        return {"ok": False, "error": "employers only"}
+
+    with Session(engine) as session:
+        listing = session.get(Listing, listing_id)
+        if listing is None:
+            return {"ok": False, "error": "listing not found"}
+        if listing.employer_id != employer_id:
+            return {"ok": False, "error": "forbidden"}
+        if listing.status != "published":
+            return {"ok": False, "error": "only published listings can be marked filled"}
+
+        listing.status = "filled"
+        session.add(listing)
+        session.commit()
+        session.refresh(listing)
+        return {
+            "ok": True,
+            "listing_id": listing.id,
+            "status": listing.status,
+        }
 
 
 def publish_listing(admin_id: int, listing_id: int) -> dict[str, Any]:
