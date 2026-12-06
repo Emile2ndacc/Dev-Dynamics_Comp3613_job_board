@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="app-shell">
+<div class="app-shell app-shell--{{ user.role }}">
   <header class="app-topbar">
     <div class="app-topbar-left">
       <a class="brand-wordmark" href="{{ url_for('user_home_view') }}">HireBoard</a>

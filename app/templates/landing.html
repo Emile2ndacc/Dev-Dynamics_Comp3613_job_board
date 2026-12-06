@@ -3,39 +3,66 @@
 
 {% block content %}
 <div class="landing">
-  <div class="landing-slash" aria-hidden="true"></div>
-  <div class="landing-panel" aria-hidden="true"></div>
-
   <header class="landing-nav">
     <a class="brand-wordmark" href="{{ url_for('index_view') }}">HireBoard</a>
-    <div class="landing-nav-actions">
+    <nav class="landing-nav-actions" aria-label="Account">
       {% if user_logged_in %}
       <a class="btn-landing btn-landing-ghost" href="{{ app_home }}">Open board</a>
       <a class="btn-landing btn-landing-ghost" href="{{ url_for('logout') }}">Sign out</a>
       {% else %}
       <a class="btn-landing btn-landing-ghost" href="{{ url_for('login_view') }}">Sign in</a>
-      <a class="btn-landing btn-landing-primary" href="{{ url_for('register_view') }}">Join</a>
       {% endif %}
-    </div>
+    </nav>
   </header>
 
-  <main class="landing-hero">
-    <h1 class="brand-wordmark">HireBoard</h1>
-    <p class="landing-lead">
-      Post roles, review applicants, and move hiring forward — without losing the thread.
-    </p>
-    <div class="landing-cta">
-      {% if user_logged_in %}
-      <a class="btn-landing btn-landing-primary" href="{{ app_home }}">Continue</a>
-      {% else %}
-      <a class="btn-landing btn-landing-primary" href="{{ url_for('register_view') }}">Create account</a>
-      <a class="btn-landing btn-landing-ghost" href="{{ url_for('login_view') }}">Sign in</a>
-      {% endif %}
-    </div>
+  <main class="landing-main">
+    <section class="landing-hero">
+      <p class="landing-eyebrow">Good work starts here</p>
+      <h1 class="landing-title">HireBoard</h1>
+      <p class="landing-lead">
+        Find opportunities. Hire with clarity.
+      </p>
+      <div class="landing-cta">
+        {% if user_logged_in %}
+        <a class="btn-landing btn-landing-primary" href="{{ app_home }}">Continue to your workspace</a>
+        {% else %}
+        <a class="btn-landing btn-landing-primary" href="{{ url_for('register_view') }}">Create account</a>
+        {% endif %}
+      </div>
+    </section>
+
+    <aside class="landing-workflow" aria-labelledby="landing-workflow-title">
+      <p class="landing-card-eyebrow">For every side of hiring</p>
+      <h2 id="landing-workflow-title">Hiring, made clearer.</h2>
+      <ol class="landing-workflow-list">
+        <li>
+          <span class="landing-step-number">01</span>
+          <div>
+            <h3>Graduates</h3>
+            <p>Browse roles and apply.</p>
+          </div>
+        </li>
+        <li>
+          <span class="landing-step-number">02</span>
+          <div>
+            <h3>Employers</h3>
+            <p>Post jobs and review applicants.</p>
+          </div>
+        </li>
+        <li>
+          <span class="landing-step-number">03</span>
+          <div>
+            <h3>Administrators</h3>
+            <p>Publish roles and notify subscribers.</p>
+          </div>
+        </li>
+      </ol>
+    </aside>
   </main>
 
   <footer class="landing-foot">
-    After <code>python manage.py init</code>: employer@example.com / employer-dev · admin@example.com / admin-dev
+    <span>HireBoard</span>
+    <span>Opportunity starts here.</span>
   </footer>
 </div>
 {% endblock %}
