@@ -8,40 +8,90 @@
   data-eligible="{{ 'true' if user.role == 'graduate' and user.programme == 'DCIT' else 'false' }}"
   aria-labelledby="jobs-title"
 >
-  <header class="workspace-page-header">
-    <div>
-      <p class="workspace-eyebrow">HireBoard / Opportunities</p>
-      <h1 id="jobs-title">Browse jobs</h1>
-      <p class="workspace-page-description">
-        Explore published opportunities with active application deadlines.
-      </p>
+  <header class="jobs-hero">
+    <div class="jobs-hero-top">
+      <div class="jobs-hero-copy">
+        <p class="workspace-eyebrow">HireBoard / Browse jobs</p>
+        <h1 id="jobs-title">Find your next opportunity</h1>
+        <p class="workspace-page-description">
+          Search published roles with active application deadlines.
+        </p>
+      </div>
+      <div class="jobs-summary" role="status" aria-live="polite" aria-atomic="true">
+        <span id="jobs-result-count" class="jobs-summary-number">{{ jobs|length }}</span>
+        <span class="jobs-summary-copy">
+          <span id="jobs-result-label" class="jobs-summary-label">
+            {{ 'opportunity' if jobs|length == 1 else 'opportunities' }} available
+          </span>
+          <span class="jobs-summary-note">with active deadlines</span>
+        </span>
+      </div>
     </div>
-    <span class="jobs-count">
-      {{ jobs|length }} {{ 'opportunity' if jobs|length == 1 else 'opportunities' }}
-    </span>
+    <form id="jobs-filter-form" class="jobs-controls" role="search">
+      <label class="jobs-search-field" for="jobs-search">
+        <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+          <circle cx="10.8" cy="10.8" r="6.8"></circle>
+          <path d="m16 16 4.5 4.5"></path>
+        </svg>
+        <span class="jobs-visually-hidden">Search jobs</span>
+        <input
+          id="jobs-search"
+          name="q"
+          type="search"
+          placeholder="Job title, company, or keyword"
+          autocomplete="off"
+        >
+      </label>
+      <label class="jobs-filter-field" for="jobs-application-filter">
+        <span class="jobs-control-label">Application method</span>
+        <select id="jobs-application-filter" name="application_method">
+          <option value="all">All methods</option>
+          <option value="collect">Apply on HireBoard</option>
+          <option value="external">External application</option>
+        </select>
+      </label>
+      <button class="jobs-clear-filter" type="reset">Clear filters</button>
+    </form>
   </header>
 
   {% if jobs %}
   <div class="workspace-jobs" aria-label="Published job listings">
     {% for job in jobs %}
-    <article class="workspace-job">
+    <article
+      class="workspace-job"
+      data-search="{{ (job.title ~ ' ' ~ job.company ~ ' ' ~ job.description)|lower|e }}"
+      data-apply-mode="{{ job.apply_mode|e }}"
+    >
       <div class="workspace-job-header">
-        <h3>{{ job.title|e }}</h3>
+        <div class="workspace-job-identity">
+          <span class="workspace-company-mark" aria-hidden="true">{{ job.company[:1]|upper if job.company else '?' }}</span>
+          <div class="workspace-job-heading">
+            <h3>{{ job.title|e }}</h3>
+            <p class="workspace-job-company">{{ job.company|e }}</p>
+          </div>
+        </div>
         <span class="workspace-apply-mode">
           {{ 'On-platform' if job.apply_mode == 'collect' else 'External link' }}
         </span>
       </div>
-      <p class="workspace-job-company">{{ job.company|e }}</p>
-      <p class="workspace-job-deadline">Apply by {{ job.deadline|e }}</p>
+      <div class="workspace-job-meta" aria-label="Job information">
+        {% if job.get('location') %}
+        <span class="workspace-job-meta-item">{{ job.get('location')|e }}</span>
+        {% endif %}
+        {% if job.get('employment_type') %}
+        <span class="workspace-job-meta-item">{{ job.get('employment_type')|e }}</span>
+        {% endif %}
+        <span class="workspace-job-meta-item">Apply by {{ job.deadline|e }}</span>
+      </div>
       <details class="workspace-job-details">
-        <summary>View job details</summary>
+        <summary class="workspace-job-button workspace-job-button-secondary">View job details</summary>
         <p class="workspace-job-description">{{ job.description|e }}</p>
       </details>
 
       {% if user.role == 'graduate' %}
         {% if user.programme == 'DCIT' and job.apply_mode == 'collect' %}
       <details class="workspace-job-apply">
-        <summary>Apply on HireBoard</summary>
+        <summary class="workspace-job-button workspace-job-button-primary">Apply on HireBoard</summary>
         <form class="workspace-form workspace-job-apply-form" data-listing-id="{{ job.id }}">
           <label>
             Cover letter
@@ -87,6 +137,9 @@
     </article>
     {% endfor %}
   </div>
+  <p id="jobs-no-results" class="jobs-empty-state jobs-no-results" role="status" hidden>
+    No jobs match those filters. Try another search or clear the filters.
+  </p>
   {% else %}
   <p class="jobs-empty-state">There are no published jobs with active deadlines right now.</p>
   {% endif %}
@@ -94,7 +147,8 @@
 {% endblock %}
 
 {% block subpage_scripts %}
+<script src="{{ url_for('static', path='js/job-search.js') }}?v=1" defer></script>
 {% if user.role == 'graduate' %}
-<script src="{{ url_for('static', path='js/graduate.js') }}?v=3" defer></script>
+<script src="{{ url_for('static', path='js/graduate.js') }}?v=4" defer></script>
 {% endif %}
 {% endblock %}

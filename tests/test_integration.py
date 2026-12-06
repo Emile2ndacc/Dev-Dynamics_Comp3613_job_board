@@ -350,15 +350,16 @@ def test_all_roles_sign_in_to_the_shared_jobs_home(transition_api):
         assert home_response.status_code == 200
         assert "Browse jobs" in home_response.text
         assert "Quality Engineer" in home_response.text
+        assert 'data-nav="dashboard"' in home_response.text
+        assert 'data-nav="jobs"' in home_response.text
+        assert 'data-nav="applications"' in home_response.text
+        assert 'data-nav="profile"' in home_response.text
         if user_key == "admin":
             assert "/admin" in home_response.text
-            assert "Admin workspace" in home_response.text
         elif user_key == "owner":
             assert "/workspace" in home_response.text
-            assert "Employer workspace" in home_response.text
         else:
             assert "/workspace" in home_response.text
-            assert "Graduate workspace" in home_response.text
 
 
 def test_eligible_graduate_can_subscribe_and_apply(transition_api):
@@ -797,13 +798,53 @@ def test_role_workspaces_are_separate_from_the_shared_jobs_home(transition_api):
     assert "Browse jobs" in employer_home.text
     assert "Quality Engineer" in employer_home.text
     assert "/workspace" in employer_home.text
-    assert "Employer workspace" in employer_home.text
+    assert "Dashboard" in employer_home.text
+    assert "Jobs" in employer_home.text
+    assert "Applications" in employer_home.text
+    assert "Profile" in employer_home.text
+    assert "Sign Out" in employer_home.text
+    assert "API docs" not in employer_home.text
     assert "Review and advance" not in employer_home.text
+
+    with Session(data["engine"]) as session:
+        other_listing = Listing(
+            employer_id=data["users"]["other_employer"],
+            title="Another employer role",
+            company="Other Co",
+            description="Not owned by the current employer.",
+            apply_mode="collect",
+            deadline="2099-12-31",
+            status="published",
+        )
+        session.add(other_listing)
+        session.flush()
+        session.add(
+            Application(
+                listing_id=other_listing.id,
+                graduate_id=data["users"]["graduate"],
+                cover_letter="Test application",
+                resume_text="Test resume",
+                status="hired",
+            )
+        )
+        session.add(
+            Application(
+                listing_id=data["listing_id"],
+                graduate_id=data["users"]["other_graduate"],
+                cover_letter="Another application",
+                resume_text="Another resume",
+                status="hired",
+            )
+        )
+        session.commit()
 
     employer_response = client.get("/workspace")
 
     assert employer_response.status_code == 200
     assert "Employer workspace" in employer_response.text
+    assert 'id="employer-active-count" class="employer-stat-value">1</strong>' in employer_response.text
+    assert 'id="employer-pending-count" class="employer-stat-value">1</strong>' in employer_response.text
+    assert 'id="employer-hired-count" class="employer-stat-value">1</strong>' in employer_response.text
     assert "Submit a job" in employer_response.text
     assert "New listings stay pending until an administrator publishes them." in employer_response.text
     assert "Review and advance" in employer_response.text
@@ -823,8 +864,13 @@ def test_role_workspaces_are_separate_from_the_shared_jobs_home(transition_api):
     assert "Browse jobs" in graduate_response.text
     assert "Quality Engineer" in graduate_response.text
     assert "/workspace" in graduate_response.text
-    assert "Graduate workspace" in graduate_response.text
+    assert "Dashboard" in graduate_response.text
     assert "Employer workspace" not in graduate_response.text
+
+    profile_response = client.get("/profile")
+    assert profile_response.status_code == 200
+    assert "Your profile" in profile_response.text
+    assert "graduate@example.com" in profile_response.text
 
 
 def test_graduate_home_shows_eligible_job_and_application_workflows(transition_api):
@@ -849,15 +895,22 @@ def test_graduate_home_shows_eligible_job_and_application_workflows(transition_a
     shared_home = client.get("/app")
     assert shared_home.status_code == 200
     assert 'id="jobs-home"' in shared_home.text
+    assert 'id="jobs-filter-form"' in shared_home.text
+    assert 'id="jobs-search"' in shared_home.text
+    assert 'id="jobs-application-filter"' in shared_home.text
+    assert "job-search.js?v=1" in shared_home.text
     assert "Quality Engineer" in shared_home.text
     assert "View job details" in shared_home.text
+    assert 'class="workspace-company-mark" aria-hidden="true">' in shared_home.text
+    assert 'class="workspace-job-meta" aria-label="Job information"' in shared_home.text
+    assert 'workspace-job-button-primary">Apply on HireBoard' in shared_home.text
     assert 'data-listing-id="1"' in shared_home.text
     assert 'name="cover_letter"' in shared_home.text
     assert 'name="resume"' in shared_home.text
     assert 'type="file"' in shared_home.text
     assert 'data-external-url="https://jobs.example.test/42"' in shared_home.text
     assert 'href="https://jobs.example.test/42"' not in shared_home.text
-    assert "graduate.js?v=3" in shared_home.text
+    assert "graduate.js?v=4" in shared_home.text
 
     eligible_response = client.get("/workspace")
 
@@ -868,7 +921,7 @@ def test_graduate_home_shows_eligible_job_and_application_workflows(transition_a
     assert 'id="subscribe-button"' in eligible_response.text
     assert 'id="refresh-applications"' in eligible_response.text
     assert 'data-eligible="true"' in eligible_response.text
-    assert "graduate.js?v=3" in eligible_response.text
+    assert "graduate.js?v=4" in eligible_response.text
 
     _authenticate_as(client, data["users"]["other_graduate"])
     ineligible_home = client.get("/app")

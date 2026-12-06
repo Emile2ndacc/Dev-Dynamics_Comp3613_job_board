@@ -14,6 +14,30 @@
     <a class="workspace-docs-link" href="/docs">API documentation <span aria-hidden="true">↗</span></a>
   </header>
 
+  <div class="employer-stats" aria-label="Hiring statistics">
+    <article class="employer-stat-card">
+      <div>
+        <p class="employer-stat-label">Active</p>
+        <p class="employer-stat-description">Open listings</p>
+      </div>
+      <strong id="employer-active-count" class="employer-stat-value">{{ stats.active }}</strong>
+    </article>
+    <article class="employer-stat-card">
+      <div>
+        <p class="employer-stat-label">Pending</p>
+        <p class="employer-stat-description">Awaiting review</p>
+      </div>
+      <strong id="employer-pending-count" class="employer-stat-value">{{ stats.pending }}</strong>
+    </article>
+    <article class="employer-stat-card">
+      <div>
+        <p class="employer-stat-label">Hired</p>
+        <p class="employer-stat-description">Successful hires</p>
+      </div>
+      <strong id="employer-hired-count" class="employer-stat-value">{{ stats.hired }}</strong>
+    </article>
+  </div>
+
   <div class="workspace-capabilities employer-capabilities">
     <article class="workspace-card">
       <div class="workspace-card-icon" aria-hidden="true">
@@ -67,7 +91,7 @@
       </form>
     </article>
 
-    <article class="workspace-card">
+    <article id="employer-applications" class="workspace-card">
       <div class="workspace-card-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none">
           <path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20" />

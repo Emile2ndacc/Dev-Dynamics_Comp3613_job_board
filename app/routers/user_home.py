@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette import status
@@ -19,6 +21,15 @@ async def user_home_view(request: Request, user: AuthDep):
     )
 
 
+@router.get("/profile", response_class=HTMLResponse)
+async def profile_view(request: Request, user: AuthDep):
+    return templates.TemplateResponse(
+        request=request,
+        name="profile.html",
+        context={"user": user},
+    )
+
+
 @router.get("/workspace", response_class=HTMLResponse)
 async def role_workspace_view(request: Request, user: AuthDep):
     if user.role == "admin":
@@ -37,8 +48,14 @@ async def role_workspace_view(request: Request, user: AuthDep):
             status_code=status.HTTP_303_SEE_OTHER,
         )
 
+    context: dict[str, Any] = {"user": user}
+    if user.role == "employer":
+        if user.id is None:
+            raise RuntimeError("Authenticated employer is missing a database ID.")
+        context["stats"] = listings.employer_dashboard_stats(user.id)
+
     return templates.TemplateResponse(
         request=request,
         name=template_name,
-        context={"user": user},
+        context=context,
     )
