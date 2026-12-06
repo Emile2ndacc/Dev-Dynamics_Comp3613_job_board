@@ -18,7 +18,7 @@ Derived from elicitable stakeholder needs (Phase 1). Use these to drive tests an
 ## Applications & lifecycle
 
 8. Only eligible programme graduates (currently DCIT) may subscribe or apply.
-9. On-platform apply captures cover letter + resume and starts at status `submitted`.
+9. On-platform apply captures a cover letter and resume as PDF, DOC, or DOCX files (up to 10 MB each) and starts at status `submitted`.
 10. Application lifecycle is `submitted → reviewed → shortlisted → rejected|hired` with **only legal transitions** (no jumps, no terminal→active without an explicit reopen rule you can defend).
 11. Applicants see one consistent current status (not conflicting labels/flags).
 12. Only the **listing employer** may advance application lifecycle (not administrators; not other employers).

@@ -1,0 +1,40 @@
+{% extends "authenticated-base.html" %}
+{% block title %}Pending listings · HireBoard{% endblock %}
+
+{% block subpage_content %}
+<section class="workspace-dashboard" aria-labelledby="pending-listings-title">
+  <header class="workspace-page-header">
+    <div>
+      <p class="workspace-eyebrow">HireBoard / Administration</p>
+      <h1 id="pending-listings-title">All pending listings</h1>
+      <p class="workspace-page-description">
+        Review every employer submission. Publishing a listing makes it visible to eligible graduates and notifies subscribers.
+      </p>
+    </div>
+    <a class="workspace-docs-link" href="/admin">Back to admin workspace <span aria-hidden="true">←</span></a>
+  </header>
+
+  <div class="workspace-capabilities">
+    <article class="workspace-card admin-listings-card">
+      <p class="workspace-card-label">Submissions</p>
+      <h2>Pending review</h2>
+      <button id="refresh-pending" class="workspace-card-action" type="button">
+        <span class="workspace-action-label">Refresh pending listings</span>
+        <span aria-hidden="true">↻</span>
+      </button>
+      <p id="pending-feedback" class="workspace-feedback" role="status" aria-live="polite">
+        Loading pending listings…
+      </p>
+      <div
+        id="pending-listings"
+        class="workspace-pending-listings"
+        data-pending-limit="all"
+      ></div>
+    </article>
+  </div>
+</section>
+{% endblock %}
+
+{% block subpage_scripts %}
+<script src="{{ url_for('static', path='js/admin.js') }}?v=2" defer></script>
+{% endblock %}
