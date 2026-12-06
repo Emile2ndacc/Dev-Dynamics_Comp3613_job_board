@@ -788,6 +788,17 @@ def test_admin_can_open_full_pending_listings_page(transition_api):
     assert "admin.js?v=2" in response.text
 
 
+def test_unauthenticated_session_page_uses_the_auth_theme(transition_api):
+    client, _ = transition_api
+
+    response = client.get("/workspace")
+
+    assert response.status_code == 401
+    assert 'class="auth-shell warm-auth"' in response.text
+    assert "Your session expired or you need to sign in." in response.text
+    assert "Return to sign in" in response.text
+
+
 def test_role_workspaces_are_separate_from_the_shared_jobs_home(transition_api):
     client, data = transition_api
     _authenticate_as(client, data["users"]["owner"])
@@ -901,6 +912,7 @@ def test_graduate_home_shows_eligible_job_and_application_workflows(transition_a
     assert "job-search.js?v=1" in shared_home.text
     assert "Quality Engineer" in shared_home.text
     assert "View job details" in shared_home.text
+    assert 'workspace-job-button-primary">View job details' in shared_home.text
     assert 'class="workspace-company-mark" aria-hidden="true">' in shared_home.text
     assert 'class="workspace-job-meta" aria-label="Job information"' in shared_home.text
     assert 'workspace-job-button-primary">Apply on HireBoard' in shared_home.text
@@ -910,7 +922,7 @@ def test_graduate_home_shows_eligible_job_and_application_workflows(transition_a
     assert 'type="file"' in shared_home.text
     assert 'data-external-url="https://jobs.example.test/42"' in shared_home.text
     assert 'href="https://jobs.example.test/42"' not in shared_home.text
-    assert "graduate.js?v=4" in shared_home.text
+    assert "graduate.js?v=5" in shared_home.text
 
     eligible_response = client.get("/workspace")
 
@@ -921,7 +933,7 @@ def test_graduate_home_shows_eligible_job_and_application_workflows(transition_a
     assert 'id="subscribe-button"' in eligible_response.text
     assert 'id="refresh-applications"' in eligible_response.text
     assert 'data-eligible="true"' in eligible_response.text
-    assert "graduate.js?v=4" in eligible_response.text
+    assert "graduate.js?v=5" in eligible_response.text
 
     _authenticate_as(client, data["users"]["other_graduate"])
     ineligible_home = client.get("/app")

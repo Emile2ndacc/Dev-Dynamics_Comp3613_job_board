@@ -7,7 +7,17 @@
   const applicationFilter = home.querySelector("#jobs-application-filter");
   const resultCount = home.querySelector("#jobs-result-count");
   const resultLabel = home.querySelector("#jobs-result-label");
-  if (!form || !search || !applicationFilter || !resultCount || !resultLabel) return;
+  const resultNote = home.querySelector("#jobs-result-note");
+  if (
+    !form ||
+    !search ||
+    !applicationFilter ||
+    !resultCount ||
+    !resultLabel ||
+    !resultNote
+  ) {
+    return;
+  }
 
   const listings = Array.from(home.querySelectorAll(".workspace-job"));
   const listingContainer = home.querySelector(".workspace-jobs");
@@ -32,11 +42,9 @@
     if (noResults) noResults.hidden = visibleCount !== 0 || listings.length === 0;
     resultCount.textContent = String(visibleCount);
 
-    const noun = visibleCount === 1 ? "opportunity" : "opportunities";
     const filtersActive = query.length > 0 || applicationMethod !== "all";
-    resultLabel.textContent = filtersActive
-      ? `${noun} match your filters`
-      : `${noun} available`;
+    resultLabel.textContent = filtersActive ? "Matching" : "Available";
+    resultNote.textContent = visibleCount === 1 ? "Job" : "Jobs";
   }
 
   form.addEventListener("input", updateResults);
