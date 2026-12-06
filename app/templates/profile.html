@@ -1,0 +1,38 @@
+{% extends "authenticated-base.html" %}
+{% block title %}Profile · HireBoard{% endblock %}
+
+{% block subpage_content %}
+<section class="workspace-dashboard" aria-labelledby="profile-title">
+  <header class="workspace-page-header">
+    <div>
+      <p class="workspace-eyebrow">HireBoard / Account</p>
+      <h1 id="profile-title">Your profile</h1>
+      <p class="workspace-page-description">Review the account details associated with your HireBoard login.</p>
+    </div>
+  </header>
+
+  <article class="workspace-card profile-card">
+    <p class="workspace-card-label">Account information</p>
+    <dl class="profile-details">
+      <div>
+        <dt>Username</dt>
+        <dd>{{ user.username|e }}</dd>
+      </div>
+      <div>
+        <dt>Email</dt>
+        <dd>{{ user.email|e }}</dd>
+      </div>
+      <div>
+        <dt>Account type</dt>
+        <dd>{{ user.role|title|e }}</dd>
+      </div>
+      {% if user.role == 'graduate' and user.programme %}
+      <div>
+        <dt>Programme</dt>
+        <dd>{{ user.programme|e }}</dd>
+      </div>
+      {% endif %}
+    </dl>
+  </article>
+</section>
+{% endblock %}

@@ -5,9 +5,11 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from sqlalchemy import func
 from sqlmodel import Session, select
 
 from app.database import engine
+from app.models.application import Application
 from app.models.listing import Listing
 from app.models.notification import Notification
 from app.models.subscription import Subscription
@@ -60,6 +62,38 @@ def list_pending_for_admin(limit: int | None = None) -> list[dict[str, Any]]:
             statement = statement.limit(limit)
         rows = session.exec(statement).all()
         return [r.model_dump() for r in rows]
+
+
+def employer_dashboard_stats(employer_id: int) -> dict[str, int]:
+    with Session(engine) as session:
+        owned_listings = session.exec(
+            select(Listing).where(Listing.employer_id == employer_id)
+        ).all()
+        today = date.today()
+        active_listings = 0
+        for listing in owned_listings:
+            if listing.status != "published":
+                continue
+            try:
+                deadline = date.fromisoformat(listing.deadline)
+            except (TypeError, ValueError):
+                continue
+            if deadline >= today:
+                active_listings += 1
+
+        application_status_counts = session.exec(
+            select(Application.status, func.count(Application.id))
+            .join(Listing, Listing.id == Application.listing_id)
+            .where(Listing.employer_id == employer_id)
+            .group_by(Application.status)
+        ).all()
+        counts = {status: count for status, count in application_status_counts}
+
+        return {
+            "active": active_listings,
+            "pending": counts.get("submitted", 0),
+            "hired": counts.get("hired", 0),
+        }
 
 
 def submit_listing(

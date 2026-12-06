@@ -126,7 +126,12 @@
   function createApplyForm(job) {
     const details = document.createElement("details");
     details.className = "workspace-job-apply";
-    appendText(details, "summary", "", "Apply on HireBoard");
+    appendText(
+      details,
+      "summary",
+      "workspace-job-button workspace-job-button-primary",
+      "Apply on HireBoard",
+    );
 
     const form = document.createElement("form");
     form.className = "workspace-form workspace-job-apply-form";
@@ -182,8 +187,18 @@
     article.className = "workspace-job";
     const heading = document.createElement("div");
     heading.className = "workspace-job-header";
+    const identity = document.createElement("div");
+    identity.className = "workspace-job-identity";
+    const companyInitial = job.company.trim().charAt(0).toUpperCase() || "?";
+    const companyMark = appendText(identity, "span", "workspace-company-mark", companyInitial);
+    companyMark.setAttribute("aria-hidden", "true");
+    const jobHeading = document.createElement("div");
+    jobHeading.className = "workspace-job-heading";
     const title = document.createElement("h3");
     title.textContent = job.title;
+    jobHeading.append(title);
+    appendText(jobHeading, "p", "workspace-job-company", job.company);
+    identity.append(jobHeading);
     const applyModeLabel =
       job.apply_mode === "collect"
         ? "On-platform"
@@ -191,11 +206,20 @@
           ? "External link"
           : "Apply mode unavailable";
     appendText(heading, "span", "workspace-apply-mode", applyModeLabel);
-    heading.prepend(title);
+    heading.prepend(identity);
     article.append(heading);
-    appendText(article, "p", "workspace-job-company", job.company);
+    const metadata = document.createElement("div");
+    metadata.className = "workspace-job-meta";
+    metadata.setAttribute("aria-label", "Job information");
+    if (typeof job.location === "string" && job.location.trim()) {
+      appendText(metadata, "span", "workspace-job-meta-item", job.location.trim());
+    }
+    if (typeof job.employment_type === "string" && job.employment_type.trim()) {
+      appendText(metadata, "span", "workspace-job-meta-item", job.employment_type.trim());
+    }
+    appendText(metadata, "span", "workspace-job-meta-item", `Apply by ${job.deadline}`);
+    article.append(metadata);
     appendText(article, "p", "workspace-job-description", job.description);
-    appendText(article, "p", "workspace-job-deadline", `Apply by ${job.deadline}`);
 
     if (!isEligible) {
       appendText(
@@ -213,7 +237,7 @@
         appendText(
           article,
           "p",
-          "workspace-job-deadline",
+          "workspace-card-note",
           "Your application is completed off-platform and is not submitted to HireBoard.",
         );
       } else {

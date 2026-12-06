@@ -5,23 +5,19 @@
   <header class="app-topbar">
     <div class="app-topbar-left">
       <a class="brand-wordmark" href="{{ url_for('user_home_view') }}">HireBoard</a>
-      {% if user.role == 'admin' %}
-      <a
-        class="app-workspace-link {{ 'is-active' if request.url.path == '/admin' }}"
-        href="{{ url_for('admin_home_view') }}"
-      >Admin workspace</a>
-      {% elif user.role == 'employer' or user.role == 'graduate' %}
-      <a
-        class="app-workspace-link {{ 'is-active' if request.url.path == '/workspace' }}"
-        href="{{ url_for('role_workspace_view') }}"
-      >{{ 'Employer' if user.role == 'employer' else 'Graduate' }} workspace</a>
-      {% endif %}
     </div>
-    <nav class="app-topnav" aria-label="App">
-      <a class="{{ 'is-active' if request.url.path == '/app' }}" href="{{ url_for('user_home_view') }}">Home</a>
-      <a href="/docs">API docs</a>
-      <a href="{{ url_for('logout') }}">Sign out</a>
-      <span>{{ user.username }}</span>
+    <nav class="app-topnav" aria-label="Primary">
+      <a data-nav="dashboard" href="{{ url_for('admin_home_view') if user.role == 'admin' else url_for('role_workspace_view') }}">Dashboard</a>
+      <a data-nav="jobs" href="{{ url_for('user_home_view') }}">Jobs</a>
+      {% if user.role == 'graduate' %}
+      <a data-nav="applications" href="{{ url_for('role_workspace_view') }}#graduate-applications">Applications</a>
+      {% elif user.role == 'employer' %}
+      <a data-nav="applications" href="{{ url_for('role_workspace_view') }}#employer-applications">Applications</a>
+      {% else %}
+      <a data-nav="applications" href="{{ url_for('admin_home_view') }}#admin-applications">Applications</a>
+      {% endif %}
+      <a data-nav="profile" href="{{ url_for('profile_view') }}">Profile</a>
+      <a href="{{ url_for('logout') }}">Sign Out</a>
     </nav>
   </header>
   <main class="app-main">
@@ -31,5 +27,6 @@
     {% block subpage_content %}{% endblock %}
   </main>
 </div>
+<script src="{{ url_for('static', path='js/app-nav.js') }}?v=1" defer></script>
 {% block subpage_scripts %}{% endblock %}
 {% endblock %}
