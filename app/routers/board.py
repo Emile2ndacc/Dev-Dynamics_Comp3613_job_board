@@ -136,6 +136,33 @@ def submit_listing(body: ListingBody, actor: AuthDep) -> dict[str, Any]:
     return result
 
 
+@router.get("/employer/listings")
+def employer_listings(actor: AuthDep) -> dict[str, Any]:
+    if actor.id is None:
+        raise HTTPException(status_code=401, detail="Could not validate credentials")
+    if actor.role != "employer":
+        raise HTTPException(status_code=403, detail="employers only")
+    return {"listings": listings.list_employer_listings(actor.id)}
+
+
+@router.post("/employer/listings/{listing_id}/fill")
+def mark_listing_filled(listing_id: int, actor: AuthDep) -> dict[str, Any]:
+    if actor.id is None:
+        raise HTTPException(status_code=401, detail="Could not validate credentials")
+    if actor.role != "employer":
+        raise HTTPException(status_code=403, detail="employers only")
+
+    result = listings.mark_listing_filled(actor.id, listing_id)
+    if not result.get("ok"):
+        error = result.get("error")
+        if error == "forbidden":
+            raise HTTPException(status_code=403, detail=error)
+        if error == "listing not found":
+            raise HTTPException(status_code=404, detail=error)
+        raise HTTPException(status_code=400, detail=error)
+    return result
+
+
 @router.post("/admin/listings/{listing_id}/publish")
 def publish(
     listing_id: int,

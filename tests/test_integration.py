@@ -268,6 +268,80 @@ def test_authenticated_employer_can_submit_listing(transition_api):
         listing = session.get(Listing, result["listing_id"])
         assert listing is not None
         assert listing.employer_id == employer_id
+        assert listing.description == "Design job-board experiences."
+
+    saved_response = client.get("/api/employer/listings")
+    assert saved_response.status_code == 200
+    saved_listings = saved_response.json()["listings"]
+    saved_listing = next(
+        listing
+        for listing in saved_listings
+        if listing["id"] == result["listing_id"]
+    )
+    assert saved_listing["description"] == "Design job-board experiences."
+
+
+def test_published_listing_stays_open_until_marked_filled(transition_api):
+    client, data = transition_api
+    listing_id = data["listing_id"]
+
+    with Session(data["engine"]) as session:
+        listing = session.get(Listing, listing_id)
+        listing.deadline = "2020-01-01"
+        session.add(listing)
+        graduate = session.get(User, data["users"]["other_graduate"])
+        graduate.programme = "DCIT"
+        session.add(graduate)
+        session.commit()
+
+    jobs_response = client.get("/api/jobs")
+    assert jobs_response.status_code == 200
+    assert listing_id in [job["id"] for job in jobs_response.json()["jobs"]]
+
+    _authenticate_as(client, data["users"]["other_graduate"])
+    application_response = client.post(
+        "/api/graduates/applications",
+        json={
+            "listing_id": listing_id,
+            "cover_letter": "Applying after the target date",
+        },
+    )
+    assert application_response.status_code == 200
+
+    _authenticate_as(client, data["users"]["owner"])
+    fill_response = client.post(f"/api/employer/listings/{listing_id}/fill")
+    assert fill_response.status_code == 200
+    assert fill_response.json()["status"] == "filled"
+
+    jobs_after_filled = client.get("/api/jobs")
+    assert listing_id not in [
+        job["id"] for job in jobs_after_filled.json()["jobs"]
+    ]
+
+    saved_response = client.get("/api/employer/listings")
+    assert saved_response.status_code == 200
+    saved_listing = next(
+        listing
+        for listing in saved_response.json()["listings"]
+        if listing["id"] == listing_id
+    )
+    assert saved_listing["status"] == "filled"
+    assert saved_listing["description"] == "Test listing"
+
+
+def test_employer_cannot_mark_another_employers_listing_filled(transition_api):
+    client, data = transition_api
+    _authenticate_as(client, data["users"]["other_employer"])
+
+    response = client.post(
+        f"/api/employer/listings/{data['listing_id']}/fill",
+    )
+
+    assert response.status_code == 403
+
+    saved_response = client.get("/api/employer/listings")
+    assert saved_response.status_code == 200
+    assert saved_response.json()["listings"] == []
 
 
 def test_employer_cannot_submit_listing_for_another_user(transition_api):
@@ -724,6 +798,24 @@ def test_graduate_can_only_access_their_own_applications(transition_api):
     assert len(user_applications) == 1
     assert user_applications[0]["graduate_id"] == graduate_id
     assert user_applications[0]["resume_text"] == "Test resume"
+    assert user_applications[0]["status"] == "submitted"
+
+
+def test_graduate_can_view_application_status_after_employer_transition(transition_api):
+    client, data = transition_api
+
+    _authenticate_as(client, data["users"]["owner"])
+    transition_response = client.post(
+        f"/api/applications/{data['application_id']}/transition",
+        json={"action": "mark_reviewed"},
+    )
+    assert transition_response.status_code == 200
+
+    _authenticate_as(client, data["users"]["graduate"])
+    response = client.get("/api/graduates/applications")
+
+    assert response.status_code == 200
+    assert response.json()["applications"][0]["status"] == "reviewed"
 
 
 @pytest.mark.parametrize("role", ["owner", "other_employer", "admin"])
@@ -857,7 +949,10 @@ def test_role_workspaces_are_separate_from_the_shared_jobs_home(transition_api):
     assert 'id="employer-pending-count" class="employer-stat-value">1</strong>' in employer_response.text
     assert 'id="employer-hired-count" class="employer-stat-value">1</strong>' in employer_response.text
     assert "Submit a job" in employer_response.text
-    assert "New listings stay pending until an administrator publishes them." in employer_response.text
+    assert "New listings stay pending until approved." in employer_response.text
+    assert "Your job listings" in employer_response.text
+    assert 'id="employer-listings-list"' in employer_response.text
+    assert 'id="refresh-employer-listings"' in employer_response.text
     assert "Review and advance" in employer_response.text
     assert 'id="listing-form"' in employer_response.text
     assert 'id="applicant-search-form"' in employer_response.text
@@ -922,7 +1017,7 @@ def test_graduate_home_shows_eligible_job_and_application_workflows(transition_a
     assert 'type="file"' in shared_home.text
     assert 'data-external-url="https://jobs.example.test/42"' in shared_home.text
     assert 'href="https://jobs.example.test/42"' not in shared_home.text
-    assert "graduate.js?v=5" in shared_home.text
+    assert "graduate.js?v=6" in shared_home.text
 
     eligible_response = client.get("/workspace")
 
@@ -933,7 +1028,7 @@ def test_graduate_home_shows_eligible_job_and_application_workflows(transition_a
     assert 'id="subscribe-button"' in eligible_response.text
     assert 'id="refresh-applications"' in eligible_response.text
     assert 'data-eligible="true"' in eligible_response.text
-    assert "graduate.js?v=5" in eligible_response.text
+    assert "graduate.js?v=6" in eligible_response.text
 
     _authenticate_as(client, data["users"]["other_graduate"])
     ineligible_home = client.get("/app")

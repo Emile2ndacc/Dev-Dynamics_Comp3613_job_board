@@ -1,7 +1,16 @@
 (() => {
   const listingForm = document.querySelector("#listing-form");
   const applicantForm = document.querySelector("#applicant-search-form");
-  if (!listingForm || !applicantForm) return;
+  const savedListings = document.querySelector("#employer-listings-list");
+  const savedListingsFeedback = document.querySelector("#employer-listings-feedback");
+  const refreshListingsButton = document.querySelector("#refresh-employer-listings");
+  if (
+    !listingForm ||
+    !applicantForm ||
+    !savedListings ||
+    !savedListingsFeedback ||
+    !refreshListingsButton
+  ) return;
 
   const applyModeInput = document.querySelector("#apply-mode");
   const externalUrlField = document.querySelector("#external-url-field");
@@ -228,6 +237,162 @@
     }
   }
 
+  function renderSavedListing(listing) {
+    const article = document.createElement("article");
+    article.className = "workspace-applicant workspace-saved-listing";
+
+    const heading = document.createElement("div");
+    heading.className = "workspace-applicant-heading";
+    appendText(heading, "h4", "", listing.title);
+    const statusBadge = appendText(
+      heading,
+      "span",
+      "workspace-status-badge",
+      listing.status,
+    );
+    statusBadge.dataset.status = listing.status;
+    article.append(heading);
+
+    appendText(
+      article,
+      "p",
+      "workspace-applicant-meta",
+      `${listing.company} · Listing #${listing.id}`,
+    );
+    appendText(
+      article,
+      "p",
+      "workspace-applicant-meta",
+      `Target closing date: ${listing.deadline} · ${
+        listing.apply_mode === "external" ? "External application" : "Apply on HireBoard"
+      }`,
+    );
+
+    const details = document.createElement("details");
+    appendText(details, "summary", "", "Job specifications");
+    appendText(
+      details,
+      "p",
+      "workspace-applicant-text",
+      listing.description,
+    );
+    if (listing.external_url) {
+      appendText(
+        details,
+        "p",
+        "workspace-applicant-text",
+        `Application URL: ${listing.external_url}`,
+      );
+    }
+    article.append(details);
+
+    if (listing.status === "published") {
+      const actions = document.createElement("div");
+      actions.className = "workspace-transition-actions";
+      const fillButton = document.createElement("button");
+      fillButton.className = "workspace-transition-action";
+      fillButton.type = "button";
+      fillButton.textContent = "Mark position filled";
+      fillButton.addEventListener("click", () => markPositionFilled(listing, fillButton));
+      actions.append(fillButton);
+      article.append(actions);
+    }
+
+    return article;
+  }
+
+  function renderSavedListings(listings) {
+    savedListings.replaceChildren();
+    if (listings.length === 0) {
+      appendText(
+        savedListings,
+        "p",
+        "workspace-applicant-meta",
+        "You have not submitted any job listings yet.",
+      );
+      return;
+    }
+
+    for (const listing of listings) {
+      savedListings.append(renderSavedListing(listing));
+    }
+  }
+
+  async function loadSavedListings() {
+    clearFeedback(savedListingsFeedback);
+    try {
+      const result = await apiRequest("/api/employer/listings");
+      if (
+        !Array.isArray(result.listings) ||
+        result.listings.some(
+          (listing) =>
+            !Number.isSafeInteger(listing.id) ||
+            typeof listing.title !== "string" ||
+            typeof listing.company !== "string" ||
+            typeof listing.description !== "string" ||
+            typeof listing.deadline !== "string" ||
+            !["pending", "published", "filled"].includes(listing.status) ||
+            !["collect", "external"].includes(listing.apply_mode),
+        )
+      ) {
+        throw new Error("The server returned an invalid saved-listing list.");
+      }
+
+      renderSavedListings(result.listings);
+      const count = result.listings.length;
+      showFeedback(
+        savedListingsFeedback,
+        `${count} saved listing${count === 1 ? "" : "s"}.`,
+      );
+      return true;
+    } catch (error) {
+      showFeedback(
+        savedListingsFeedback,
+        error instanceof Error ? error.message : "Could not load your saved listings.",
+        true,
+      );
+      return false;
+    }
+  }
+
+  async function markPositionFilled(listing, button) {
+    button.disabled = true;
+    button.textContent = "Updating…";
+    clearFeedback(listingFeedback);
+
+    try {
+      const result = await apiRequest(
+        `/api/employer/listings/${encodeURIComponent(listing.id)}/fill`,
+        "POST",
+      );
+      if (result.status !== "filled") {
+        throw new Error("The server did not confirm that the position was filled.");
+      }
+      if (await loadSavedListings()) {
+        showFeedback(
+          listingFeedback,
+          `Position for listing #${listing.id} marked filled. The listing remains saved in your history.`,
+        );
+      } else {
+        button.disabled = true;
+        button.textContent = "Marked filled";
+        showFeedback(
+          listingFeedback,
+          `Position for listing #${listing.id} was marked filled, but your saved listings could not refresh.`,
+          true,
+        );
+      }
+    } catch (error) {
+      showFeedback(
+        listingFeedback,
+        error instanceof Error ? error.message : "Could not mark the position filled.",
+        true,
+      );
+      button.disabled = false;
+      button.textContent = "Mark position filled";
+    }
+  }
+
   listingForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!listingForm.reportValidity()) return;
@@ -255,10 +420,18 @@
       }
       listingForm.reset();
       syncApplyMode();
-      showFeedback(
-        listingFeedback,
-        `Listing #${result.listing_id} submitted and awaiting administrator review.`,
-      );
+      if (await loadSavedListings()) {
+        showFeedback(
+          listingFeedback,
+          `Listing #${result.listing_id} saved and awaiting administrator approval.`,
+        );
+      } else {
+        showFeedback(
+          listingFeedback,
+          `Listing #${result.listing_id} was submitted, but your saved listings could not refresh.`,
+          true,
+        );
+      }
     } catch (error) {
       showFeedback(
         listingFeedback,
@@ -269,6 +442,8 @@
       setButtonBusy(listingSubmitButton, "Submitting…", false);
     }
   });
+
+  refreshListingsButton.addEventListener("click", loadSavedListings);
 
   applicantForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -347,4 +522,5 @@
 
   applyModeInput.addEventListener("change", syncApplyMode);
   syncApplyMode();
+  loadSavedListings();
 })();

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 
 from sqlmodel import Session, select
@@ -34,11 +33,6 @@ def _listing_application_error(session: Session, listing_id: int) -> str | None:
         return "listing is not published"
     if listing.apply_mode != "collect":
         return "listing uses an external application link"
-    try:
-        if date.fromisoformat(listing.deadline) < date.today():
-            return "listing deadline has passed"
-    except (TypeError, ValueError):
-        return "listing has an invalid deadline"
     return None
 
 
