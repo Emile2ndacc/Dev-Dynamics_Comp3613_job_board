@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.services.states import (
+    ApplicationState,
     HiredState,
     RejectedState,
     ReviewedState,
@@ -17,7 +18,6 @@ ACTIONS = (
     "shortlist",
     "reject",
     "hire",
-    "reopen",
 )
 
 STATE_CLASSES = {
@@ -27,6 +27,13 @@ STATE_CLASSES = {
     "rejected": RejectedState,
     "hired": HiredState,
 }
+
+
+def state_for(status: str) -> ApplicationState:
+    state_class = STATE_CLASSES.get(status)
+    if state_class is None:
+        raise Exception(f"unknown application status {status!r}")
+    return state_class()
 
 
 def snapshot(app: dict[str, Any]) -> dict[str, Any]:
@@ -48,23 +55,17 @@ def apply_action(app: dict[str, Any], action: str) -> dict[str, Any]:
             "error": f"unknown action {action!r}; expected one of {ACTIONS}",
         }
 
-    state_class = STATE_CLASSES.get(app["status"])
-    if state_class is None:
-        return {"ok": False, "error": f"unknown application status {app['status']!r}"}
-
     updated = dict(app)
     try:
-        state = state_class()
+        state = state_for(app["status"])
         if action == "mark_reviewed":
             state.mark_reviewed(updated)
         elif action == "shortlist":
             state.shortlist(updated)
         elif action == "reject":
             state.reject(updated)
-        elif action == "hire":
-            state.hire(updated)
         else:
-            state.reopen(updated)
+            state.hire(updated)
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
 

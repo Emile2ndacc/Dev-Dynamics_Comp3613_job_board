@@ -95,6 +95,13 @@ class ReviewedState(ApplicationState):
         set_flags(app, reviewed=1, shortlisted=1)
         return app
 
+    def reject(self, app: Any, user: Any = None) -> Any:
+        if not can_perform(user, "reject", app):
+            raise permission_error("reject")
+        set_status(app, "rejected")
+        set_flags(app, reviewed=1, rejected=1)
+        return app
+
 
 class ShortlistedState(ApplicationState):
     name = "shortlisted"
