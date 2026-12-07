@@ -23,7 +23,7 @@ def _ensure_models_loaded() -> None:
 
 
 def cmd_init(args: argparse.Namespace) -> None:
-    """Create database tables (drops existing by default) and seed demo users."""
+    """Create database tables (drops existing by default) and seed demo data."""
     from app.config import get_settings
     from app.database import drop_all, ensure_db_and_tables
 
@@ -47,12 +47,12 @@ def cmd_init(args: argparse.Namespace) -> None:
 
 
 def cmd_seed(args: argparse.Namespace) -> None:
-    """Insert job-board demo users and sample listings."""
+    """Insert job-board demo users, listings, and applications."""
     from app.seed import seed
 
     _ensure_models_loaded()
     seed(reset=False)
-    print("Seed done — scenario users and sample listings.")
+    print("Seed done — scenario users, listings, and applications.")
     print("API login: admin@example.com / admin-dev (and other seeded emails)")
 
 
@@ -167,7 +167,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_init = sub.add_parser(
         "init",
-        help="Create DB tables and seed demo users (drops existing tables by default)",
+        help="Create DB tables and seed demo data (drops existing tables by default)",
     )
     p_init.add_argument(
         "--no-drop",
@@ -185,7 +185,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_seed = sub.add_parser(
         "seed",
-        help="Insert demo users only (idempotent; also runs as part of init)",
+        help="Insert demo users and job-board data (idempotent; also runs as part of init)",
     )
     p_seed.set_defaults(func=cmd_seed)
 
