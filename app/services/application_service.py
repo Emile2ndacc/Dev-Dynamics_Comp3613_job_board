@@ -24,7 +24,9 @@ class ApplicationService:
             "rejected": RejectedState(),
             "hired": HiredState(),
         }
-        return mapping.get(status, SubmittedState())
+        if status not in mapping:
+            raise Exception(f"Unknown application status {status!r}")
+        return mapping[status]
 
     def review(self, user):
         self.state.review(self.application, user)

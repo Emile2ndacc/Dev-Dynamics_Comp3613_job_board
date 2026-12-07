@@ -272,18 +272,16 @@ def transition_application(
         if listing.employer_id != actor_id:
             return {"ok": False, "error": "forbidden"}
 
-    service = ApplicationService(app)
     try:
+        service = ApplicationService(app)
         if action == "mark_reviewed":
             service.review(actor)
         elif action == "shortlist":
             service.shortlist(actor)
         elif action == "reject":
             service.reject(actor)
-        elif action == "hire":
+        else:
             service.hire(actor)
-        elif action == "reopen":
-            service.reopen(actor)
 
         return {
             "ok": True,
