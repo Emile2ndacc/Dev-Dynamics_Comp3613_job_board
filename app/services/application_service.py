@@ -7,6 +7,7 @@ from app.services.states import (
     SubmittedState,
 )
 from app.models.application import Application
+from app.models.listing import Listing
 from sqlmodel import Session
 from app.database import engine
 
@@ -54,5 +55,10 @@ class ApplicationService:
     def _persist(self):
         with Session(engine) as session:
             self.application = session.merge(self.application)
+            if self.application.status == "hired":
+                listing = session.get(Listing, self.application.listing_id)
+                if listing is None:
+                    raise RuntimeError("The application's listing no longer exists.")
+                listing.status = "filled"
             session.commit()
             session.refresh(self.application)

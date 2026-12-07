@@ -160,6 +160,41 @@ def test_listing_owner_can_transition_and_change_is_persisted(transition_api):
     assert _application_status(data["engine"], data["application_id"]) == "reviewed"
 
 
+def test_hiring_applicant_fills_listing_and_removes_it_from_jobs(transition_api):
+    client, data = transition_api
+    _authenticate_as(client, data["users"]["owner"])
+
+    for action in ("mark_reviewed", "shortlist"):
+        transition_response = client.post(
+            f"/api/applications/{data['application_id']}/transition",
+            json={"action": action},
+        )
+        assert transition_response.status_code == 200
+
+    response = client.post(
+        f"/api/applications/{data['application_id']}/transition",
+        json={"action": "hire"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["application"]["status"] == "hired"
+    assert _application_status(data["engine"], data["application_id"]) == "hired"
+    with Session(data["engine"]) as session:
+        listing = session.get(Listing, data["listing_id"])
+        assert listing is not None
+        assert listing.status == "filled"
+    saved_listings_response = client.get("/api/employer/listings")
+    saved_listings = saved_listings_response.json()["listings"]
+    saved_listing = next(
+        listing for listing in saved_listings if listing["id"] == data["listing_id"]
+    )
+    assert saved_listing["status"] == "filled"
+    jobs_response = client.get("/api/jobs")
+    assert data["listing_id"] not in [
+        job["id"] for job in jobs_response.json()["jobs"]
+    ]
+
+
 @pytest.mark.parametrize("role", ["other_employer", "graduate", "admin"])
 def test_non_owner_or_non_employer_cannot_transition(transition_api, role):
     client, data = transition_api
@@ -905,6 +940,7 @@ def test_role_workspaces_are_separate_from_the_shared_jobs_home(transition_api):
     assert "Jobs" in employer_home.text
     assert "Applications" in employer_home.text
     assert "Profile" in employer_home.text
+    assert "Signed in as <strong>owner</strong>" in employer_home.text
     assert "Sign Out" in employer_home.text
     assert "API docs" not in employer_home.text
     assert "Review and advance" not in employer_home.text
@@ -969,6 +1005,7 @@ def test_role_workspaces_are_separate_from_the_shared_jobs_home(transition_api):
     assert graduate_response.status_code == 200
     assert "Browse jobs" in graduate_response.text
     assert "Quality Engineer" in graduate_response.text
+    assert "Signed in as <strong>graduate</strong>" in graduate_response.text
     assert "/workspace" in graduate_response.text
     assert "Dashboard" in graduate_response.text
     assert "Employer workspace" not in graduate_response.text

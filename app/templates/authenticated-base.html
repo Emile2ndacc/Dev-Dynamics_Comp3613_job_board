@@ -5,6 +5,7 @@
   <header class="app-topbar">
     <div class="app-topbar-left">
       <a class="brand-wordmark" href="{{ url_for('user_home_view') }}">HireBoard</a>
+      <span class="app-topbar-identity">Signed in as <strong>{{ user.username }}</strong></span>
     </div>
     <nav class="app-topnav" aria-label="Primary">
       <a data-nav="dashboard" href="{{ url_for('admin_home_view') if user.role == 'admin' else url_for('role_workspace_view') }}">Dashboard</a>

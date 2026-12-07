@@ -529,6 +529,15 @@ a {
   color: var(--brand-sidebar-text);
 }
 
+.app-topbar-identity {
+  color: color-mix(in srgb, var(--brand-sidebar-text) 75%, transparent);
+  font-size: 0.875rem;
+}
+
+.app-topbar-identity strong {
+  color: var(--brand-sidebar-text);
+}
+
 .app-topnav {
   display: flex;
   align-items: center;
