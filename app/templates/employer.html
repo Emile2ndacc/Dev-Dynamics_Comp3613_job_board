@@ -52,7 +52,8 @@
       </p>
       <p class="workspace-card-note">
         New listings stay pending until approved. Once published, they remain open until
-        you mark the position filled; the target closing date does not automatically close them.
+        you mark the position filled or hire an applicant; the target closing date does not
+        automatically close them.
       </p>
       <form id="listing-form" class="workspace-form">
         <label>
@@ -102,7 +103,7 @@
       <h2>Your job listings</h2>
       <p class="workspace-card-description">
         Review every job you have submitted, including its approval or filled status.
-        Published listings stay open until you mark the position filled.
+        Hiring an applicant marks the listing filled but keeps it in your history.
       </p>
       <button id="refresh-employer-listings" class="workspace-card-action" type="button">
         <span class="workspace-action-label">Refresh listings</span>
@@ -150,5 +151,5 @@
 {% endblock %}
 
 {% block subpage_scripts %}
-<script src="{{ url_for('static', path='js/employer.js') }}?v=3" defer></script>
+<script src="{{ url_for('static', path='js/employer.js') }}?v=4" defer></script>
 {% endblock %}

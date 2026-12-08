@@ -24,9 +24,14 @@ Open http://127.0.0.1:5000 — SSR auth shell; scenario JSON under `/api` and Op
 | --- | --- | --- |
 | `admin@example.com` | `admin-dev` | admin |
 | `grad.dcit@example.com` | `grad-dev` | graduate (DCIT) |
+| `grad.dcit2@example.com` | `grad-dev` | graduate (DCIT) |
+| `grad.dcit3@example.com` | `grad-dev` | graduate (DCIT) |
 | `grad.other@example.com` | `grad-dev` | graduate (OTHER) |
 | `employer@example.com` | `employer-dev` | employer |
 | `employer2@example.com` | `employer-dev` | employer |
+
+Both employers have sample applications on their listings, in submitted, reviewed,
+and shortlisted states. The seeded jobs tab includes at least ten published roles.
 
 JSON login: `POST /api/auth/login` with `{"email","password"}`.
 

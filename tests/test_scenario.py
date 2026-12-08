@@ -40,7 +40,44 @@ def test_jobs_endpoint_returns_list():
     r = client.get("/api/jobs")
     assert r.status_code == 200
     assert isinstance(r.json()["jobs"], list)
-    assert len(r.json()["jobs"]) >= 1
+    assert len(r.json()["jobs"]) >= 10
+
+    graduate = login_user("grad.dcit@example.com")
+    authenticate_user(graduate)
+    home = client.get("/app")
+    assert home.status_code == 200
+    assert home.text.count('class="workspace-job"') >= 10
+
+
+def test_seeded_applications_are_available_to_both_employers_and_idempotent():
+    with Session(engine) as session:
+        employers = {
+            user.email: user.id
+            for user in session.exec(
+                select(User).where(
+                    User.email.in_(
+                        ["employer@example.com", "employer2@example.com"]
+                    )
+                )
+            ).all()
+        }
+        applications = session.exec(
+            select(Application, Listing.employer_id)
+            .join(Listing, Listing.id == Application.listing_id)
+        ).all()
+
+    counts = {employer_id: 0 for employer_id in employers.values()}
+    for _, employer_id in applications:
+        counts[employer_id] += 1
+    assert counts == {
+        employers["employer@example.com"]: 3,
+        employers["employer2@example.com"]: 3,
+    }
+
+    seed()
+
+    with Session(engine) as session:
+        assert len(session.exec(select(Application)).all()) == 6
 
 
 def login_user(email: str) -> dict:

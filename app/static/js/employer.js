@@ -502,6 +502,9 @@
         item.id === result.application.id ? result.application : item,
       );
       renderApplicants();
+      if (action === "hire") {
+        await loadSavedListings();
+      }
       showFeedback(
         applicantFeedback,
         `Application #${result.application.id} updated to ${result.application.status}.`,
