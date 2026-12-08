@@ -34,16 +34,33 @@ def subscribe(graduate_id: int) -> dict[str, Any]:
     return {"ok": True}
 
 
+def parse_listing_deadline(deadline: str) -> date | None:
+    try:
+        parsed_deadline = date.fromisoformat(deadline)
+    except (TypeError, ValueError):
+        return None
+    return parsed_deadline if parsed_deadline.isoformat() == deadline else None
+
+
+def listing_deadline_error(deadline: str) -> str | None:
+    parsed_deadline = parse_listing_deadline(deadline)
+    if parsed_deadline is None:
+        return "deadline must be a valid date in YYYY-MM-DD format"
+    if parsed_deadline < date.today():
+        return "deadline has passed"
+    return None
+
+
 def list_jobs_for_graduates() -> list[dict[str, Any]]:
+    today = date.today()
     with Session(engine) as session:
         rows = session.exec(select(Listing).order_by(Listing.id)).all()
         published = []
         for listing in rows:
             if listing.status != "published":
                 continue
-            try:
-                date.fromisoformat(listing.deadline)
-            except (TypeError, ValueError):
+            deadline = parse_listing_deadline(listing.deadline)
+            if deadline is None or deadline < today:
                 continue
             published.append(listing.model_dump())
         return published
@@ -77,8 +94,12 @@ def employer_dashboard_stats(employer_id: int) -> dict[str, int]:
         owned_listings = session.exec(
             select(Listing).where(Listing.employer_id == employer_id)
         ).all()
+        today = date.today()
         active_listings = sum(
-            listing.status == "published" for listing in owned_listings
+            listing.status == "published"
+            and (deadline := parse_listing_deadline(listing.deadline)) is not None
+            and deadline >= today
+            for listing in owned_listings
         )
 
         application_status_counts = session.exec(
@@ -108,6 +129,9 @@ def submit_listing(
     user = get_user(employer_id)
     if not user or user["role"] != "employer":
         return {"ok": False, "error": "employers only"}
+    deadline_error = listing_deadline_error(deadline)
+    if deadline_error:
+        return {"ok": False, "error": deadline_error}
     if apply_mode not in {"collect", "external"}:
         return {"ok": False, "error": "apply_mode must be collect|external"}
     if apply_mode == "external" and not external_url:
@@ -166,6 +190,9 @@ def publish_listing(admin_id: int, listing_id: int) -> dict[str, Any]:
             return {"ok": False, "error": "listing not found"}
         if listing.status != "pending":
             return {"ok": False, "error": "only pending listings can be published"}
+        deadline_error = listing_deadline_error(listing.deadline)
+        if deadline_error:
+            return {"ok": False, "error": deadline_error}
         listing.status = "published"
         session.add(listing)
         session.commit()

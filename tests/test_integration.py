@@ -1,5 +1,6 @@
 import io
 import zipfile
+from datetime import date, timedelta
 
 import jwt
 import pytest
@@ -316,13 +317,13 @@ def test_authenticated_employer_can_submit_listing(transition_api):
     assert saved_listing["description"] == "Design job-board experiences."
 
 
-def test_published_listing_stays_open_until_marked_filled(transition_api):
+def test_expired_published_listing_is_hidden_and_rejects_applications(transition_api):
     client, data = transition_api
     listing_id = data["listing_id"]
 
     with Session(data["engine"]) as session:
         listing = session.get(Listing, listing_id)
-        listing.deadline = "2020-01-01"
+        listing.deadline = (date.today() - timedelta(days=1)).isoformat()
         session.add(listing)
         graduate = session.get(User, data["users"]["other_graduate"])
         graduate.programme = "DCIT"
@@ -331,7 +332,7 @@ def test_published_listing_stays_open_until_marked_filled(transition_api):
 
     jobs_response = client.get("/api/jobs")
     assert jobs_response.status_code == 200
-    assert listing_id in [job["id"] for job in jobs_response.json()["jobs"]]
+    assert listing_id not in [job["id"] for job in jobs_response.json()["jobs"]]
 
     _authenticate_as(client, data["users"]["other_graduate"])
     application_response = client.post(
@@ -341,7 +342,8 @@ def test_published_listing_stays_open_until_marked_filled(transition_api):
             "cover_letter": "Applying after the target date",
         },
     )
-    assert application_response.status_code == 200
+    assert application_response.status_code == 400
+    assert application_response.json()["detail"] == "deadline has passed"
 
     _authenticate_as(client, data["users"]["owner"])
     fill_response = client.post(f"/api/employer/listings/{listing_id}/fill")
@@ -362,6 +364,105 @@ def test_published_listing_stays_open_until_marked_filled(transition_api):
     )
     assert saved_listing["status"] == "filled"
     assert saved_listing["description"] == "Test listing"
+
+
+@pytest.mark.parametrize(
+    ("deadline", "expected_error"),
+    [
+        ("not-a-date", "deadline must be a valid date in YYYY-MM-DD format"),
+        (
+            (date.today() - timedelta(days=1)).isoformat(),
+            "deadline has passed",
+        ),
+    ],
+)
+def test_employer_cannot_submit_listing_with_invalid_or_expired_deadline(
+    transition_api, deadline, expected_error
+):
+    client, data = transition_api
+    _authenticate_as(client, data["users"]["owner"])
+
+    response = client.post(
+        "/api/employer/listings",
+        json={
+            "title": "Product Designer",
+            "company": "Example Co",
+            "description": "Design job-board experiences.",
+            "apply_mode": "collect",
+            "deadline": deadline,
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == expected_error
+
+
+@pytest.mark.parametrize(
+    ("deadline", "expected_error"),
+    [
+        ("not-a-date", "deadline must be a valid date in YYYY-MM-DD format"),
+        (
+            (date.today() - timedelta(days=1)).isoformat(),
+            "deadline has passed",
+        ),
+    ],
+)
+def test_admin_cannot_publish_listing_with_invalid_or_expired_deadline(
+    transition_api, deadline, expected_error
+):
+    client, data = transition_api
+    _authenticate_as(client, data["users"]["admin"])
+
+    with Session(data["engine"]) as session:
+        listing = Listing(
+            employer_id=data["users"]["owner"],
+            title="Expired Analyst",
+            company="Example Co",
+            description="A listing that should not be published.",
+            apply_mode="collect",
+            deadline=deadline,
+            status="pending",
+        )
+        session.add(listing)
+        session.commit()
+        session.refresh(listing)
+        listing_id = listing.id
+
+    response = client.post(f"/api/admin/listings/{listing_id}/publish", json={})
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == expected_error
+    with Session(data["engine"]) as session:
+        listing = session.get(Listing, listing_id)
+        assert listing is not None
+        assert listing.status == "pending"
+
+
+def test_listing_with_deadline_today_remains_visible_and_accepts_applications(
+    transition_api,
+):
+    client, data = transition_api
+    with Session(data["engine"]) as session:
+        listing = session.get(Listing, data["listing_id"])
+        listing.deadline = date.today().isoformat()
+        session.add(listing)
+        graduate = session.get(User, data["users"]["graduate"])
+        graduate.programme = "DCIT"
+        session.add(graduate)
+        session.commit()
+
+    jobs_response = client.get("/api/jobs")
+    assert data["listing_id"] in [job["id"] for job in jobs_response.json()["jobs"]]
+
+    _authenticate_as(client, data["users"]["graduate"])
+    application_response = client.post(
+        "/api/graduates/applications",
+        json={
+            "listing_id": data["listing_id"],
+            "cover_letter": "Applying on the closing date",
+        },
+    )
+    assert application_response.status_code == 200
 
 
 def test_employer_cannot_mark_another_employers_listing_filled(transition_api):
