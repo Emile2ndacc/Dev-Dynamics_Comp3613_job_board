@@ -14,6 +14,7 @@ from app.services.application_documents import ValidatedApplicationDocument
 from app.services.application_service import ApplicationService
 from app.services.board_auth import get_user
 from app.services.lifecycle import ACTIONS
+from app.services.listings import listing_deadline_error
 
 
 def _graduate_application_error(graduate_id: int) -> str | None:
@@ -31,6 +32,9 @@ def _listing_application_error(session: Session, listing_id: int) -> str | None:
         return "listing not found"
     if listing.status != "published":
         return "listing is not published"
+    deadline_error = listing_deadline_error(listing.deadline)
+    if deadline_error:
+        return deadline_error
     if listing.apply_mode != "collect":
         return "listing uses an external application link"
     return None
