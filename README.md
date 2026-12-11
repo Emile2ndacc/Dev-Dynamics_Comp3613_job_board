@@ -44,3 +44,17 @@ See [`ASSIGNMENT.md`](ASSIGNMENT.md) and [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.
 ```bash
 python -m pytest tests -q
 ```
+
+## Database schema migrations
+
+Changing a SQLModel field does not alter an existing database table. Add schema
+changes as Alembic revisions under `migrations/versions/`. Render runs
+`alembic upgrade head` after `python manage.py init --no-drop` and before
+starting the app; `--no-drop` preserves existing tables and records.
+
+For a local PostgreSQL database, set `DATABASE_URI`, then run:
+
+```text
+python manage.py init --no-drop
+alembic upgrade head
+```
