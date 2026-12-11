@@ -10,5 +10,5 @@ class ApplicationDocument(SQLModel, table=True):
     )
     document_type: str = Field(primary_key=True)
     filename: str = Field(max_length=255)
-    media_type: str = Field(max_length=64)
+    media_type: str = Field(max_length=255)
     contents: bytes = Field(sa_column=Column(LargeBinary, nullable=False))
