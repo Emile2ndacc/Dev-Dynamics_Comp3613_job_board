@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from sqlmodel import Session, select
 
-from app.database import drop_all, ensure_db_and_tables, engine
+from app.database import drop_all, engine, ensure_db_and_tables
 from app.models.application import Application
 from app.models.listing import Listing
 from app.models.subscription import Subscription
@@ -299,8 +299,8 @@ def seed(*, reset: bool = False) -> None:
                 select(Application).where(
                     Application.listing_id == listing.id,
                     Application.graduate_id == graduate.id,
-                )
-            ).one_or_none()
+                ).order_by(Application.id)
+            ).first()
             if existing_application is not None:
                 continue
             session.add(
